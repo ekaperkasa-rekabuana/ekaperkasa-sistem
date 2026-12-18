@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Management - PT. EKAPERKASA REKABUANA</title>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root { --primary: #10b981; --primary-dark: #059669; --bg: #f8fafc; --text: #1e293b; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; justify-content: center; }
+        
+        .app-wrapper { width: 100%; max-width: 1000px; background: #fff; min-height: 100vh; position: relative; box-shadow: 0 0 30px rgba(0,0,0,0.05); }
+        
+        /* Header */
+        .header { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: white; padding: 20px 30px; display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { font-size: 1.3rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+        .btn-back { background: rgba(255,255,255,0.2); border: none; color: white; padding: 8px 16px; border-radius: 20px; text-decoration: none; font-size: 13px; cursor: pointer; transition: 0.2s; }
+        .btn-back:hover { background: rgba(255,255,255,0.3); }
+
+        /* Content Area */
+        .content { padding: 30px; }
+        .card { background: white; border-radius: 16px; padding: 24px; margin-bottom: 24px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); border: 1px solid #f1f5f9; }
+        
+        /* Form Elements */
+        label { display: block; font-size: 12px; font-weight: 600; color: #64748b; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+        select, input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #e2e8f0; font-size: 14px; margin-bottom: 16px; outline: none; background: #f8fafc; transition: 0.2s; }
+        select:focus, input:focus { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1); }
+        
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+        
+        .btn-group { display: flex; gap: 10px; margin-top: 10px; }
+        .btn { padding: 12px 20px; border: none; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-dark); }
+        .btn-secondary { background: #f1f5f9; color: #475569; }
+        .btn-danger { background: #ef4444; color: white; }
+        .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 6px; }
+        .btn:disabled { opacity: 0.7; cursor: not-allowed; }
+
+        /* Table Styles */
+        .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid #e2e8f0; }
+        table { width: 100%; border-collapse: collapse; background: white; min-width: 700px; }
+        th, td { padding: 14px 16px; text-align: left; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
+        th { background: #f8fafc; font-weight: 700; color: #64748b; text-transform: uppercase; font-size: 11px; white-space: nowrap; }
+        tr:last-child td { border-bottom: none; }
+        
+        .badge { padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+        .badge-active { background: #dcfce7; color: #166534; }
+        .badge-inactive { background: #fee2e2; color: #991b1b; }
+        .badge-admin { background: #e0f2fe; color: #075985; }
+        .badge-member { background: #f3e8ff; color: #6b21a8; }
+
+        /* Modal */
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 100; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(4px); }
+        .modal.active { display: flex; animation: fadeIn 0.2s ease; }
+        .modal-box { background: white; border-radius: 16px; padding: 24px; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .loading-state { text-align: center; padding: 40px; color: #64748b; }
+        .empty-state { text-align: center; padding: 40px; color: #94a3b8; font-style: italic; }
+        .error-msg { color: #ef4444; font-size: 12px; margin-top: 5px; display: none; }
+    </style>
+</head>
+<body>
+
+<div class="app-wrapper">
+    <div class="header">
+        <h1><i class="fas fa-users-cog"></i> User Management</h1>
+        <a href="dashboard.html" class="btn-back"><i class="fas fa-arrow-left"></i> Kembali ke Portal</a>
+    </div>
+
+    <div class="content">
+        <!-- Summary Stats -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-bottom: 24px;">
+            <div class="card" style="padding: 16px; text-align: center; margin-bottom: 0;">
+                <div style="font-size: 1.5rem; font-weight: 800; color: var(--primary);" id="statTotal">0</div>
+                <div style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Total User</div>
+            </div>
+            <div class="card" style="padding: 16px; text-align: center; margin-bottom: 0;">
+                <div style="font-size: 1.5rem; font-weight: 800; color: #166534;" id="statActive">0</div>
+                <div style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Aktif</div>
+            </div>
+            <div class="card" style="padding: 16px; text-align: center; margin-bottom: 0;">
+                <div style="font-size: 1.5rem; font-weight: 800; color: #075985;" id="statAdmin">0</div>
+                <div style="font-size: 11px; color: #64748b; text-transform: uppercase; font-weight: 700;">Admin</div>
+            </div>
+        </div>
+
+        <!-- Action Bar -->
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h3 style="font-size: 1.1rem; font-weight: 700;">Daftar Pengguna Sistem</h3>
+            <button class="btn btn-primary" onclick="openModal()"><i class="fas fa-plus"></i> Tambah User</button>
+        </div>
+
+        <!-- User Table -->
+        <div class="table-wrap">
+            <table id="userTable">
+                <thead>
+                    <tr>
+                        <th>Username / NIK</th>
+                        <th>Nama Lengkap</th>
+                        <th>Role / Divisi</th>
+                        <th>Email</th>
+                        <th>Status</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="userTableBody">
+                    <tr><td colspan="6" class="loading-state"><i class="fas fa-spinner fa-spin"></i> Memuat data dari server...</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div id="emptyState" class="empty-state" style="display:none;">Belum ada data pengguna.</div>
+        <div id="dbError" class="error-msg" style="text-align:center; margin-top:10px;"></div>
+    </div>
+</div>
+
+<!-- MODAL FORM USER -->
+<div id="userModal" class="modal">
+    <div class="modal-box">
+        <h3 style="margin-bottom: 20px; font-size: 1.2rem; font-weight: 700;" id="modalTitle">Tambah User Baru</h3>
+        <input type="hidden" id="editUserId">
+        
+        <div class="form-grid">
+            <div>
+                <label>Username / NIK *</label>
+                <input type="text" id="inputUsername" placeholder="Contoh: EPR001 atau budi.santoso">
+            </div>
+            <div>
+                <label>PIN Login (Absensi) *</label>
+                <input type="password" id="inputPin" placeholder="4-6 digit angka" inputmode="numeric">
+            </div>
+        </div>
+
+        <label>Nama Lengkap *</label>
+        <input type="text" id="inputNama" placeholder="Nama lengkap karyawan">
+
+        <div class="form-grid">
+            <div>
+                <label>Role / Divisi *</label>
+                <!-- PERBAIKAN: ID diubah menjadi inputRole agar cocok dengan JavaScript -->
+                <select id="inputRole" required>
+                    <option value="Member / Karyawan">Member / Karyawan</option>
+                    <option value="HRD">HRD</option>
+                    <option value="Keuangan">Keuangan</option>
+                    <option value="Operasional">Operasional</option>
+                    <option value="Admin Maintenance">🔧 Admin Maintenance</option>
+                    <option value="Admin Proyek">📋 Admin Proyek</option>
+                    <option value="Admin Barang">📦 Admin Barang</option>
+                    <option value="Super Admin">👑 Super Admin</option>
+                </select>
+            </div>
+            <div>
+                <label>Status Akun</label>
+                <select id="inputStatus">
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                </select>
+            </div>
+        </div>
+
+        <label>Email</label>
+        <input type="email" id="inputEmail" placeholder="email@ekaperkasa.co.id">
+
+        <div class="btn-group" style="justify-content: flex-end; margin-top: 24px;">
+            <button class="btn btn-secondary" onclick="closeModal()">Batal</button>
+            <button class="btn btn-primary" onclick="saveUser()" id="btnSave"><i class="fas fa-save"></i> Simpan</button>
+        </div>
+        <div id="modalError" class="error-msg" style="text-align:right; margin-top:5px;"></div>
+    </div>
+</div>
+
+<script>
+// ================= 1. CEK AKSES SUPER ADMIN (BARU) =================
+function checkSuperAdminAccess() {
+    const session = sessionStorage.getItem('epr_session');
+    if (!session) {
+        // Belum login, lempar ke halaman login
+        window.location.href = 'index.html';
+        return false;
+    }
+
+    try {
+        const user = JSON.parse(session);
+        // CEK STRICT: Hanya Super Admin yang boleh masuk
+        if (user.role !== 'Super Admin') {
+            alert('⛔ AKSES DITOLAK!\n\nHalaman User Management hanya dapat diakses oleh Super Admin.');
+            window.location.href = 'dashboard.html'; // Redirect ke dashboard
+            return false;
+        }
+        return true; // Akses diizinkan
+    } catch (e) {
+        console.error("Session parse error", e);
+        window.location.href = 'index.html';
+        return false;
+    }
+}
+
+// ================= 2. FIREBASE CONFIG =================
+const firebaseConfig = {
+  apiKey: "AIzaSyA5BtvR1HQOgi4ZttTNflF8BRfxxL0klB0",
+  authDomain: "sistem-piutang-epr-52934.firebaseapp.com",
+  databaseURL: "https://sistem-piutang-epr-52934-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "sistem-piutang-epr-52934",
+  storageBucket: "sistem-piutang-epr-52934.firebasestorage.app",
+  messagingSenderId: "1087925532487",
+  appId: "1:1087925532487:web:a2f89cc91b17a9596a7e62"
+};
+
+try {
+    firebase.initializeApp(firebaseConfig);
+} catch (e) {
+    console.error("Firebase Init Error:", e);
+    document.getElementById('dbError').style.display = 'block';
+    document.getElementById('dbError').innerText = "Gagal menghubungkan ke Firebase. Cek konfigurasi.";
+}
+
+const db = firebase.database();
+
+// ================= 3. INITIALIZATION =================
+window.onload = function() {
+    // Jalankan cek akses SEBELUM memuat data apapun
+    const hasAccess = checkSuperAdminAccess();
+    if (hasAccess) {
+        loadUsers();
+    }
+};
+
+// ================= 4. LOAD USERS FROM FIREBASE =================
+function loadUsers() {
+    const tbody = document.getElementById('userTableBody');
+    const emptyState = document.getElementById('emptyState');
+    const table = document.getElementById('userTable');
+    const dbError = document.getElementById('dbError');
+
+    db.ref('users').on('value', snapshot => {
+        tbody.innerHTML = '';
+        let total = 0, active = 0, admin = 0;
+        const users = [];
+
+        snapshot.forEach(child => {
+            const u = child.val();
+            u.id = child.key;
+            users.push(u);
+            
+            total++;
+            if (u.status === 'Active') active++;
+            if (u.role === 'Super Admin' || u.role === 'HRD') admin++;
+        });
+
+        // Update Stats
+        document.getElementById('statTotal').innerText = total;
+        document.getElementById('statActive').innerText = active;
+        document.getElementById('statAdmin').innerText = admin;
+
+        if (users.length === 0) {
+            table.style.display = 'none';
+            emptyState.style.display = 'block';
+        } else {
+            table.style.display = 'table';
+            emptyState.style.display = 'none';
+            dbError.style.display = 'none';
+            
+            // Sort by Name
+            users.sort((a, b) => (a.nama || '').localeCompare(b.nama || ''));
+
+            users.forEach(u => {
+                const statusBadge = u.status === 'Active' 
+                    ? '<span class="badge badge-active">ACTIVE</span>' 
+                    : '<span class="badge badge-inactive">INACTIVE</span>';
+                
+                const roleBadge = (u.role === 'Super Admin' || u.role === 'HRD')
+                    ? `<span class="badge badge-admin">${u.role}</span>`
+                    : `<span class="badge badge-member">${u.role}</span>`;
+
+                // Escape single quotes untuk mencegah error JSON di onclick
+                const safeUserJson = JSON.stringify(u).replace(/'/g, "&#39;");
+
+                const row = `
+                <tr>
+                    <td><b>${u.username || '-'}</b></td>
+                    <td>${u.nama || '-'}</td>
+                    <td>${roleBadge}</td>
+                    <td>${u.email || '-'}</td>
+                    <td>${statusBadge}</td>
+                    <td>
+                        <button class="btn btn-sm btn-secondary" onclick='editUser(${safeUserJson})'><i class="fas fa-edit"></i></button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteUser('${u.id}', '${u.nama}')"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>`;
+                tbody.innerHTML += row;
+            });
+        }
+    }, error => {
+        console.error("Load Error:", error);
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state" style="color:#ef4444">Gagal memuat data: ${error.message}<br><small>Pastikan Rules Firebase sudah di-publish!</small></td></tr>`;
+        dbError.style.display = 'block';
+        dbError.innerText = "Error: " + error.message;
+    });
+}
+
+// ================= 5. MODAL FUNCTIONS =================
+function openModal(isEdit = false) {
+    document.getElementById('userModal').classList.add('active');
+    document.getElementById('modalTitle').innerText = isEdit ? 'Edit Data User' : 'Tambah User Baru';
+    document.getElementById('btnSave').innerHTML = isEdit ? '<i class="fas fa-save"></i> Update' : '<i class="fas fa-save"></i> Simpan';
+    document.getElementById('modalError').style.display = 'none';
+    
+    if (!isEdit) {
+        document.getElementById('editUserId').value = '';
+        document.getElementById('inputUsername').value = '';
+        document.getElementById('inputPin').value = '';
+        document.getElementById('inputNama').value = '';
+        document.getElementById('inputRole').value = 'Member / Karyawan';
+        document.getElementById('inputStatus').value = 'Active';
+        document.getElementById('inputEmail').value = '';
+        document.getElementById('inputPin').required = true;
+        document.getElementById('inputPin').placeholder = "4-6 digit angka";
+    }
+}
+
+function closeModal() {
+    document.getElementById('userModal').classList.remove('active');
+}
+
+// ================= 6. SAVE USER (CREATE / UPDATE) =================
+function saveUser() {
+    const id = document.getElementById('editUserId').value;
+    const username = document.getElementById('inputUsername').value.trim();
+    const pin = document.getElementById('inputPin').value.trim();
+    const nama = document.getElementById('inputNama').value.trim();
+    const role = document.getElementById('inputRole').value;
+    const status = document.getElementById('inputStatus').value;
+    const email = document.getElementById('inputEmail').value.trim();
+    const modalError = document.getElementById('modalError');
+    const btnSave = document.getElementById('btnSave');
+
+    // Validasi Input
+    if (!username || !nama) { 
+        modalError.style.display = 'block'; modalError.innerText = "Username/NIK dan Nama Lengkap wajib diisi!"; return; 
+    }
+    if (!id && !pin) { 
+        modalError.style.display = 'block'; modalError.innerText = "PIN wajib diisi untuk user baru!"; return; 
+    }
+
+    const userData = { username, nama, role, status, email, updatedAt: Date.now() };
+    if (pin) userData.pin = pin; 
+
+    // Set Loading State
+    btnSave.disabled = true; 
+    const originalText = btnSave.innerHTML;
+    btnSave.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyimpan...';
+
+    const safetyTimeout = setTimeout(() => {
+        if(btnSave.disabled) {
+            btnSave.disabled = false; 
+            btnSave.innerHTML = originalText;
+            modalError.style.display = 'block'; 
+            modalError.innerText = "Waktu habis. Cek koneksi internet atau Rules Firebase.";
+        }
+    }, 10000);
+
+    if (id) {
+        // UPDATE
+        db.ref('users/' + id).update(userData)
+        .then(() => { 
+            clearTimeout(safetyTimeout);
+            closeModal(); 
+        })
+        .catch(err => {
+            clearTimeout(safetyTimeout);
+            modalError.style.display = 'block'; 
+            modalError.innerText = "Gagal update: " + err.message;
+        })
+        .finally(() => { 
+            btnSave.disabled = false; 
+            btnSave.innerHTML = originalText; 
+        });
+    } else {
+        // CREATE - Cek Duplikasi Username Dulu
+        db.ref('users').orderByChild('username').equalTo(username).once('value').then(snap => {
+            if (snap.exists()) {
+                clearTimeout(safetyTimeout);
+                modalError.style.display = 'block'; 
+                modalError.innerText = "Username/NIK sudah digunakan!";
+                btnSave.disabled = false; 
+                btnSave.innerHTML = originalText;
+                return;
+            }
+            
+            // Jika unik, simpan data baru
+            return db.ref('users').push(userData);
+        })
+        .then(() => { 
+            if(document.getElementById('userModal').classList.contains('active')) {
+                clearTimeout(safetyTimeout);
+                closeModal(); 
+            }
+        })
+        .catch(err => {
+            clearTimeout(safetyTimeout);
+            modalError.style.display = 'block'; 
+            modalError.innerText = "Gagal simpan: " + err.message;
+        })
+        .finally(() => { 
+            btnSave.disabled = false; 
+            btnSave.innerHTML = originalText; 
+        });
+    }
+}
+
+// ================= 7. EDIT USER =================
+function editUser(user) {
+    openModal(true);
+    document.getElementById('editUserId').value = user.id;
+    document.getElementById('inputUsername').value = user.username || '';
+    document.getElementById('inputNama').value = user.nama || '';
+    document.getElementById('inputRole').value = user.role || 'Member / Karyawan';
+    document.getElementById('inputStatus').value = user.status || 'Active';
+    document.getElementById('inputEmail').value = user.email || '';
+    document.getElementById('inputPin').value = ''; 
+    document.getElementById('inputPin').placeholder = "Isi hanya jika ingin mengubah PIN";
+    document.getElementById('inputPin').required = false;
+}
+
+// ================= 8. DELETE USER =================
+function deleteUser(id, nama) {
+    if (confirm(`Apakah Anda yakin ingin menghapus user "${nama}"? Tindakan ini tidak dapat dibatalkan.`)) {
+        db.ref('users/' + id).remove()
+        .catch(err => alert("Gagal hapus: " + err.message));
+    }
+}
+</script>
+</body>
+</html>

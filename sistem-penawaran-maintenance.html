@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Penawaran Maintenance - PT. EKAPERKASA REKABUANA</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .table-row { transition: all 0.2s ease; }
+        .table-row:hover { background: #f8fafc; }
+        .badge-kontrak { background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%); color: #166534; }
+        .badge-belum { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); color: #92400e; }
+        .badge-ditolak { background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%); color: #991b1b; }
+        .gradient-blue { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .gradient-green { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); }
+        .spinner { border: 3px solid #f3f4f6; border-top: 3px solid #667eea; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        #suratModal { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 9999; overflow-y: auto; display: none; }
+        #suratModal.active { display: block; }
+        
+        .surat-paper {
+            background: white; max-width: 210mm; margin: 20px auto; padding: 15mm 20mm;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3); font-family: 'Times New Roman', Times, serif;
+            font-size: 11pt; line-height: 1.6; color: #000;
+        }
+        
+        .ttd-wrapper { display: flex; justify-content: space-between; margin-top: 50px; gap: 40px; }
+        .ttd-col { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; }
+        .ttd-top { min-height: 50px; display: flex; flex-direction: column; justify-content: flex-start; line-height: 1.5; }
+        .ttd-space { height: 80px; width: 100%; }
+        .ttd-line { width: 80%; border-top: 1px solid #000; margin: 0 auto; }
+        .ttd-bottom { min-height: 50px; display: flex; flex-direction: column; justify-content: flex-start; padding-top: 8px; line-height: 1.5; }
+        
+        .spec-row { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 8px; padding: 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
+        .spec-row .col-name { flex: 2; }
+        .spec-row .col-price { flex: 1; }
+        .spec-row label { font-size: 11px; color: #64748b; display: block; margin-bottom: 3px; }
+        .spec-row input { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; }
+        .spec-row input:focus { outline: none; border-color: #667eea; }
+        .spec-row .btn-remove { background: #ef4444; color: white; border: none; border-radius: 6px; padding: 0 12px; height: 38px; cursor: pointer; }
+        .spec-row .btn-remove:hover { background: #dc2626; }
+        .spec-row .col-no { width: 30px; text-align: center; font-weight: bold; color: #667eea; padding-bottom: 8px; }
+        
+        @media print {
+            @page { size: A4; margin: 10mm; }
+            body * { visibility: hidden; }
+            #suratContent, #suratContent * { visibility: visible; }
+            #suratContent { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 10mm; box-shadow: none; }
+            .no-print-surat { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+
+    <header class="bg-white shadow-sm border-b border-slate-200 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center gap-4">
+                    <div class="gradient-blue text-white p-3 rounded-xl shadow-lg"><i class="fas fa-tools text-2xl"></i></div>
+                    <div>
+                        <h1 class="text-2xl font-bold text-slate-800">PENAWARAN & PENJUALAN SPAREPART</h1>
+                        <p class="text-sm text-slate-500">Kelola penawaran maintenance & sparepart</p>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <a href="index.html" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition flex items-center gap-2 font-medium">
+                        <i class="fas fa-home"></i> Home
+                    </a>
+                    <button id="btnExport" onclick="openExportModal()" class="hidden px-4 py-2 gradient-green hover:opacity-90 text-white rounded-lg transition flex items-center gap-2 font-medium shadow-lg">
+                        <i class="fas fa-file-excel"></i> <span class="hidden sm:inline">Export Excel</span>
+                    </button>
+                    <button id="btnTambah" onclick="openModal()" class="hidden px-4 py-2 gradient-blue hover:opacity-90 text-white rounded-lg transition flex items-center gap-2 font-medium shadow-lg">
+                        <i class="fas fa-plus"></i> Penawaran Baru
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div id="accessDeniedBanner" class="hidden bg-red-50 border-l-4 border-red-500 p-6 rounded-lg mb-6 fade-in">
+            <div class="flex items-start">
+                <div class="flex-shrink-0"><i class="fas fa-ban text-red-500 text-3xl"></i></div>
+                <div class="ml-4">
+                    <h3 class="text-lg font-bold text-red-800">Akses Ditolak</h3>
+                    <p class="text-red-700 mt-1">Maaf, halaman ini tidak dapat diakses oleh role Anda.</p>
+                    <a href="dashboard.html" class="inline-block mt-4 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition">
+                        <i class="fas fa-arrow-left mr-2"></i>Kembali ke Dashboard
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div id="userInfoSection" class="hidden bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl p-4 mb-6 flex justify-between items-center fade-in">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center"><i class="fas fa-user text-xl"></i></div>
+                <div>
+                    <p class="text-sm opacity-90">Login sebagai</p>
+                    <p class="font-bold" id="currentUserDisplay">Loading...</p>
+                </div>
+            </div>
+            <div id="roleBadge" class="px-3 py-1 bg-gray-500 text-white rounded-full text-xs font-bold">
+                <i class="fas fa-eye mr-1"></i>READ ONLY
+            </div>
+        </div>
+
+        <div id="mainContent" class="hidden">
+            <div class="grid grid-cols-1 md:grid-cols-5 gap-6 mb-8">
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 fade-in">
+                    <div class="bg-blue-100 text-blue-600 p-3 rounded-xl inline-block mb-2"><i class="fas fa-file-contract text-xl"></i></div>
+                    <p class="text-sm text-slate-500 mb-1">Total Penawaran</p>
+                    <h3 class="text-3xl font-bold text-slate-800" id="statTotal">0</h3>
+                </div>
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 fade-in">
+                    <div class="bg-green-100 text-green-600 p-3 rounded-xl inline-block mb-2"><i class="fas fa-check-circle text-xl"></i></div>
+                    <p class="text-sm text-slate-500 mb-1">Sudah Kontrak</p>
+                    <h3 class="text-3xl font-bold text-slate-800" id="statKontrak">0</h3>
+                </div>
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 fade-in">
+                    <div class="bg-amber-100 text-amber-600 p-3 rounded-xl inline-block mb-2"><i class="fas fa-clock text-xl"></i></div>
+                    <p class="text-sm text-slate-500 mb-1">Belum Kontrak</p>
+                    <h3 class="text-3xl font-bold text-slate-800" id="statBelum">0</h3>
+                </div>
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 fade-in">
+                    <div class="bg-purple-100 text-purple-600 p-3 rounded-xl inline-block mb-2"><i class="fas fa-coins text-xl"></i></div>
+                    <p class="text-sm text-slate-500 mb-1">Total Nilai</p>
+                    <h3 class="text-3xl font-bold text-slate-800" id="statModal">Rp 0</h3>
+                </div>
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 fade-in">
+                    <div class="bg-pink-100 text-pink-600 p-3 rounded-xl inline-block mb-2"><i class="fas fa-chart-line text-xl"></i></div>
+                    <p class="text-sm text-slate-500 mb-1">Estimasi PPN</p>
+                    <h3 class="text-3xl font-bold text-slate-800" id="statProfit">Rp 0</h3>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 mb-6">
+                <div class="flex flex-wrap gap-4 items-center justify-between">
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="filterByStatus('all')" class="filter-btn active px-4 py-2 rounded-lg text-sm font-medium transition bg-blue-600 text-white" data-status="all"><i class="fas fa-list mr-2"></i>Semua</button>
+                        <button onclick="filterByStatus('Kontrak')" class="filter-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-slate-100 text-slate-700" data-status="Kontrak"><i class="fas fa-check mr-2"></i>Kontrak</button>
+                        <button onclick="filterByStatus('Belum Kontrak')" class="filter-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-slate-100 text-slate-700" data-status="Belum Kontrak"><i class="fas fa-clock mr-2"></i>Belum Kontrak</button>
+                        <button onclick="filterByStatus('Ditolak')" class="filter-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-slate-100 text-slate-700" data-status="Ditolak"><i class="fas fa-times mr-2"></i>Ditolak</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label class="text-sm font-semibold text-slate-700"><i class="fas fa-calendar-alt mr-1"></i>Periode:</label>
+                        <select id="monthFilter" onchange="applyFilters()" class="px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-white">
+                            <option value="all">Semua Bulan</option>
+                            <option value="0">Januari</option><option value="1">Februari</option><option value="2">Maret</option>
+                            <option value="3">April</option><option value="4">Mei</option><option value="5">Juni</option>
+                            <option value="6">Juli</option><option value="7">Agustus</option><option value="8">September</option>
+                            <option value="9">Oktober</option><option value="10">November</option><option value="11">Desember</option>
+                        </select>
+                        <select id="yearFilter" onchange="applyFilters()" class="px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-white"></select>
+                        <button onclick="resetFilters()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition text-sm"><i class="fas fa-undo mr-1"></i>Reset</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-slate-50 border-b border-slate-200">
+                            <tr>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-slate-600 uppercase">No</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-slate-600 uppercase">No. Penawaran</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-slate-600 uppercase">Perusahaan</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-slate-600 uppercase">Spesifikasi</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-slate-600 uppercase">Tanggal</th>
+                                <th class="px-6 py-4 text-right text-xs font-bold text-slate-600 uppercase">Total (inc PPN)</th>
+                                <th class="px-6 py-4 text-center text-xs font-bold text-slate-600 uppercase">Status</th>
+                                <th class="px-6 py-4 text-center text-xs font-bold text-slate-600 uppercase">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="penawaranTableBody" class="divide-y divide-slate-100">
+                            <tr><td colspan="8" class="px-6 py-12 text-center"><div class="flex flex-col items-center justify-center text-slate-400"><div class="spinner mb-3"></div><p>Memuat data...</p></div></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div id="emptyState" class="hidden px-6 py-12 text-center">
+                    <i class="fas fa-inbox text-6xl text-slate-300 mb-3"></i>
+                    <p class="text-slate-500 mb-2">Belum ada data penawaran</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Form Penawaran -->
+    <div id="penawaranModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4" style="backdrop-filter: blur(4px);">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden fade-in max-h-[90vh] overflow-y-auto">
+            <div class="gradient-blue px-6 py-4 flex justify-between items-center">
+                <h3 class="text-white font-bold text-lg flex items-center gap-2"><i class="fas fa-tools"></i><span id="modalTitle">Penawaran Baru</span></h3>
+                <button onclick="closeModal()" class="text-white/80 hover:text-white transition"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            
+            <form id="penawaranForm" onsubmit="savePenawaran(event)" class="p-6 space-y-4">
+                <input type="hidden" id="penawaranId">
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">No. Penawaran</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="noPenawaran" class="flex-1 px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Auto generate">
+                            <button type="button" onclick="generateNoSurat()" class="px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-sm font-medium" title="Generate Nomor"><i class="fas fa-magic"></i></button>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1">Format: No/EPR/ADM-AT/BulanRomawi/Tahun</p>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">Tanggal Penawaran *</label>
+                        <input type="date" id="tanggalPenawaran" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Nama Customer / Perusahaan *</label>
+                    <input type="text" id="namaPerusahaan" list="customerDataList" onchange="pilihCustomer(this.value)" required 
+                        class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" 
+                        placeholder="Ketik nama baru atau pilih dari daftar...">
+                    <datalist id="customerDataList"></datalist>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">Alamat</label>
+                        <input type="text" id="alamatPerusahaan" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Alamat lengkap">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">Kota</label>
+                        <input type="text" id="kotaPerusahaan" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Nama Kota">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">UP (Untuk Perhatian)</label>
+                    <input type="text" id="upPerhatian" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Contoh: Bp. Ari">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Spesifikasi Produk & Harga *</label>
+                    <div id="spesifikasiContainer"></div>
+                    <button type="button" onclick="addSpesifikasiRow()" class="mt-2 w-full px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium transition">
+                        <i class="fas fa-plus mr-1"></i> Tambah Item
+                    </button>
+                    <p class="text-xs text-slate-500 mt-1">* Isi deskripsi & harga per item. Total & PPN dihitung otomatis.</p>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">Subtotal (Otomatis)</label>
+                        <input type="text" id="hargaPenawaran" readonly class="w-full px-4 py-2 border border-slate-300 rounded-lg bg-slate-100 font-semibold text-slate-700" placeholder="Rp 0">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">PPN 11% (Otomatis)</label>
+                        <input type="text" id="ppnAmount" readonly class="w-full px-4 py-2 border border-slate-300 rounded-lg bg-slate-100 font-semibold text-slate-700" placeholder="Rp 0">
+                    </div>
+                </div>
+
+                <div class="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                    <p class="text-sm font-bold text-blue-800 mb-1"><i class="fas fa-calculator mr-1"></i>Total dengan PPN</p>
+                    <p class="text-lg font-bold text-blue-900" id="totalWithPPN">Rp 0</p>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Status Penawaran *</label>
+                    <select id="status" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+                        <option value="Belum Kontrak">⏳ Belum Kontrak</option>
+                        <option value="Kontrak">✅ Kontrak</option>
+                        <option value="Ditolak">❌ Ditolak</option>
+                    </select>
+                </div>
+                
+                <div class="flex gap-3 pt-4">
+                    <button type="button" onclick="closeModal()" class="flex-1 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition font-medium">Batal</button>
+                    <button type="submit" class="flex-1 px-4 py-2 gradient-blue hover:opacity-90 text-white rounded-lg transition font-medium shadow-lg"><i class="fas fa-save mr-2"></i>Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Surat Penawaran -->
+    <div id="suratModal">
+        <div class="no-print-surat sticky top-0 z-10 bg-gradient-to-r from-blue-600 to-purple-600 shadow-lg">
+            <div class="max-w-5xl mx-auto px-6 py-4 flex justify-between items-center flex-wrap gap-3">
+                <h3 class="text-white font-bold text-xl flex items-center gap-2"><i class="fas fa-file-alt text-2xl"></i><span>Surat Penawaran</span></h3>
+               <div class="flex gap-2 flex-wrap">
+                    <button onclick="editModeSurat()" id="btnEditSurat" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition text-sm font-bold shadow-lg flex items-center gap-2"><i class="fas fa-edit"></i><span>Edit</span></button>
+                    <button onclick="simpanEditSurat()" id="btnSimpanSurat" class="hidden px-5 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-lg transition text-sm font-bold shadow-lg flex items-center gap-2"><i class="fas fa-save"></i><span>Simpan</span></button>
+                    <button onclick="resetSurat()" id="btnResetSurat" class="hidden px-5 py-2.5 bg-slate-500 hover:bg-slate-600 text-white rounded-lg transition text-sm font-bold shadow-lg flex items-center gap-2"><i class="fas fa-undo"></i><span>Format Awal</span></button>
+                    <button onclick="sharePDF()" class="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg transition text-sm font-bold shadow-lg flex items-center gap-2"><i class="fas fa-share-alt text-lg"></i><span>Bagikan PDF</span></button>
+                    <button onclick="printSurat()" class="px-5 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-lg transition text-sm font-bold shadow-lg flex items-center gap-2"><i class="fas fa-print text-lg"></i><span>Cetak</span></button>
+                    <button onclick="closeSuratModal()" class="px-5 py-2.5 bg-slate-600 hover:bg-slate-700 text-white rounded-lg transition text-sm font-bold shadow-lg"><i class="fas fa-times"></i></button>
+                </div>
+            </div>
+        </div>
+        <div id="suratContent" class="surat-paper"></div>
+    </div>
+
+    <!-- Modal Export Excel -->
+    <div id="exportModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4" style="backdrop-filter: blur(4px);">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden fade-in">
+            <div class="gradient-green px-6 py-4 flex justify-between items-center">
+                <h3 class="text-white font-bold text-lg flex items-center gap-2"><i class="fas fa-file-excel"></i> Export ke Excel</h3>
+                <button onclick="closeExportModal()" class="text-white/80 hover:text-white transition"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div class="space-y-3">
+                    <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer transition">
+                        <input type="radio" name="exportType" value="all" checked class="w-4 h-4 text-green-600">
+                        <div class="flex-grow"><p class="font-semibold text-slate-800 text-sm">Semua Data</p></div>
+                    </label>
+                    <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer transition">
+                        <input type="radio" name="exportType" value="monthly" class="w-4 h-4 text-green-600">
+                        <div class="flex-grow"><p class="font-semibold text-slate-800 text-sm">Per Bulan</p></div>
+                    </label>
+                    <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer transition">
+                        <input type="radio" name="exportType" value="yearly" class="w-4 h-4 text-green-600">
+                        <div class="flex-grow"><p class="font-semibold text-slate-800 text-sm">Per Tahun</p></div>
+                    </label>
+                    <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer transition">
+                        <input type="radio" name="exportType" value="filtered" class="w-4 h-4 text-green-600">
+                        <div class="flex-grow"><p class="font-semibold text-slate-800 text-sm">Sesuai Filter Aktif</p></div>
+                    </label>
+                </div>
+                <div id="exportMonthOption" class="hidden">
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Pilih Bulan:</label>
+                    <select id="exportMonth" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none bg-white">
+                        <option value="0">Januari</option><option value="1">Februari</option><option value="2">Maret</option>
+                        <option value="3">April</option><option value="4">Mei</option><option value="5">Juni</option>
+                        <option value="6">Juli</option><option value="7">Agustus</option><option value="8">September</option>
+                        <option value="9">Oktober</option><option value="10">November</option><option value="11">Desember</option>
+                    </select>
+                </div>
+                <div id="exportYearOption" class="hidden">
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Pilih Tahun:</label>
+                    <select id="exportYear" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none bg-white"></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Filter Status (Opsional):</label>
+                    <select id="exportStatus" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none bg-white">
+                        <option value="all">Semua Status</option>
+                        <option value="Kontrak">Hanya Kontrak</option>
+                        <option value="Belum Kontrak">Hanya Belum Kontrak</option>
+                        <option value="Ditolak">Hanya Ditolak</option>
+                    </select>
+                </div>
+                <div class="flex gap-3 pt-4">
+                    <button type="button" onclick="closeExportModal()" class="flex-1 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition font-medium">Batal</button>
+                    <button type="button" onclick="doExport()" class="flex-1 px-4 py-2 gradient-green hover:opacity-90 text-white rounded-lg transition font-medium shadow-lg"><i class="fas fa-download mr-2"></i>Download Excel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyA5BtvR1HQOgi4ZttTNflF8BRfxxL0klB0",
+            authDomain: "sistem-piutang-epr-52934.firebaseapp.com",
+            databaseURL: "https://sistem-piutang-epr-52934-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "sistem-piutang-epr-52934",
+            storageBucket: "sistem-piutang-epr-52934.firebasestorage.app",
+            messagingSenderId: "1087925532487",
+            appId: "1:1087925532487:web:a2f89cc91b17a9596a7e62"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let penawaran = [];
+        let currentSuratId = null;
+        let currentFilter = 'all';
+        let currentMonth = 'all';
+        let currentYear = new Date().getFullYear();
+        let currentUser = null;
+        let userAccessLevel = 'denied';
+        let allCustomersData = [];
+        
+        const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        const bulanRomawi = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+
+        function checkAccess() {
+            const session = sessionStorage.getItem('epr_session');
+            if (!session) { window.location.href = 'index.html'; return false; }
+            try {
+                currentUser = JSON.parse(session);
+                const role = currentUser.role || 'Member';
+                const nama = currentUser.nama || currentUser.username || 'Unknown';
+                document.getElementById('currentUserDisplay').textContent = nama + ' (' + role + ')';
+                const roleBadge = document.getElementById('roleBadge');
+                if (role === 'Admin Maintenance') {
+                    userAccessLevel = 'full';
+                    document.getElementById('btnTambah').classList.remove('hidden');
+                    document.getElementById('btnExport').classList.remove('hidden');
+                    roleBadge.className = 'px-3 py-1 bg-blue-500 text-white rounded-full text-xs font-bold';
+                    roleBadge.innerHTML = '<i class="fas fa-tools mr-1"></i>ADMIN MAINTENANCE';
+                } else {
+                    userAccessLevel = 'readonly';
+                    document.getElementById('btnTambah').classList.add('hidden');
+                    document.getElementById('btnExport').classList.remove('hidden');
+                    roleBadge.className = 'px-3 py-1 bg-gray-500 text-white rounded-full text-xs font-bold';
+                    roleBadge.innerHTML = '<i class="fas fa-eye mr-1"></i>READ ONLY';
+                }
+                document.getElementById('userInfoSection').classList.remove('hidden');
+                document.getElementById('mainContent').classList.remove('hidden');
+                return true;
+            } catch(e) { window.location.href = 'index.html'; return false; }
+        }
+
+        function loadPenawaran() {
+            db.ref('penawaran_maintenance').on('value', function(snapshot) {
+                penawaran = [];
+                if (snapshot.exists()) {
+                    snapshot.forEach(function(child) { penawaran.push({ id: child.key, ...child.val() }); });
+                }
+                populateYearFilter();
+                populateExportYearFilter();
+                renderPenawaran();
+                updateStats();
+            });
+        }
+
+        function populateYearFilter() {
+            const yearSelect = document.getElementById('yearFilter');
+            const cy = new Date().getFullYear();
+            yearSelect.innerHTML = '<option value="all">Semua Tahun</option>' + 
+                [cy - 1, cy, cy + 1].map(function(year) { 
+                    return '<option value="' + year + '"' + (year === cy ? ' selected' : '') + '>' + year + '</option>'; 
+                }).join('');
+        }
+
+        function populateExportYearFilter() {
+            const yearSelect = document.getElementById('exportYear');
+            const cy = new Date().getFullYear();
+            yearSelect.innerHTML = [cy - 2, cy - 1, cy, cy + 1].map(function(year) { 
+                return '<option value="' + year + '"' + (year === cy ? ' selected' : '') + '>' + year + '</option>'; 
+            }).join('');
+        }
+
+        function addSpesifikasiRow(nama, harga) {
+            var container = document.getElementById('spesifikasiContainer');
+            var rowId = 'spec_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+            var div = document.createElement('div');
+            div.className = 'spec-row';
+            div.id = rowId;
+            div.innerHTML = 
+                '<div class="col-no"><span class="row-number">-</span></div>' +
+                '<div class="col-name"><label>Deskripsi Item</label><input type="text" class="input-spec-name" value="' + (nama || '') + '" placeholder="Contoh: Modernisasi" oninput="updateTotalSpesifikasi()"></div>' +
+                '<div class="col-price"><label>Harga (Rp)</label><input type="number" class="input-spec-price" value="' + (harga || '') + '" min="0" placeholder="0" oninput="updateTotalSpesifikasi()"></div>' +
+                '<button type="button" class="btn-remove" onclick="removeSpesifikasiRow(\'' + rowId + '\')" title="Hapus"><i class="fas fa-trash"></i></button>';
+            container.appendChild(div);
+            refreshRowNumbers();
+        }
+
+        function removeSpesifikasiRow(rowId) {
+            var row = document.getElementById(rowId);
+            if (row) row.remove();
+            refreshRowNumbers();
+            updateTotalSpesifikasi();
+        }
+
+        function refreshRowNumbers() {
+            var rows = document.querySelectorAll('#spesifikasiContainer .spec-row');
+            rows.forEach(function(row, i) {
+                row.querySelector('.row-number').textContent = (i + 1) + '.';
+            });
+        }
+
+        function getSpesifikasiItems() {
+            var rows = document.querySelectorAll('#spesifikasiContainer .spec-row');
+            var items = [];
+            rows.forEach(function(row) {
+                var nama = row.querySelector('.input-spec-name').value.trim();
+                var harga = parseFloat(row.querySelector('.input-spec-price').value) || 0;
+                if (nama) items.push({ nama: nama, harga: harga });
+            });
+            return items;
+        }
+
+        function updateTotalSpesifikasi() {
+            var items = getSpesifikasiItems();
+            var subtotal = 0;
+            items.forEach(function(it) { subtotal += it.harga; });
+            var ppn = Math.round(subtotal * 0.11);
+            var total = subtotal + ppn;
+            document.getElementById('hargaPenawaran').value = subtotal ? 'Rp ' + subtotal.toLocaleString('id-ID') : '';
+            document.getElementById('ppnAmount').value = 'Rp ' + ppn.toLocaleString('id-ID');
+            document.getElementById('totalWithPPN').textContent = 'Rp ' + total.toLocaleString('id-ID');
+        }
+
+        function generateNoSurat() {
+            const tanggal = document.getElementById('tanggalPenawaran').value;
+            if (!tanggal) { alert('Pilih tanggal penawaran terlebih dahulu!'); return; }
+            const d = new Date(tanggal);
+            const bulanRomawiIndex = d.getMonth();
+            const tahun = d.getFullYear().toString().substr(-2);
+            const nomorUrut = penawaran.filter(function(p) {
+                if (!p.tanggalPenawaran) return false;
+                const pt = new Date(p.tanggalPenawaran);
+                return pt.getMonth() === bulanRomawiIndex && pt.getFullYear() === d.getFullYear();
+            }).length + 1;
+            const nomorFormat = String(nomorUrut).padStart(3, '0');
+            document.getElementById('noPenawaran').value = `${nomorFormat}/EPR/ADM-AT/${bulanRomawi[bulanRomawiIndex]}/${tahun}`;
+        }
+
+        function getFilteredData() {
+            let filtered = [...penawaran];
+            if (currentFilter !== 'all') filtered = filtered.filter(function(p) { return p.status === currentFilter; });
+            if (currentMonth !== 'all') {
+                filtered = filtered.filter(function(p) {
+                    if (!p.tanggalPenawaran) return false;
+                    return new Date(p.tanggalPenawaran).getMonth() === parseInt(currentMonth);
+                });
+            }
+            if (currentYear !== 'all') {
+                filtered = filtered.filter(function(p) {
+                    if (!p.tanggalPenawaran) return false;
+                    return new Date(p.tanggalPenawaran).getFullYear() === parseInt(currentYear);
+                });
+            }
+            return filtered;
+        }
+
+        function applyFilters() {
+            currentMonth = document.getElementById('monthFilter').value;
+            currentYear = document.getElementById('yearFilter').value;
+            renderPenawaran();
+            updateStats();
+        }
+
+        function resetFilters() {
+            currentFilter = 'all'; currentMonth = 'all'; currentYear = new Date().getFullYear();
+            document.getElementById('monthFilter').value = 'all';
+            document.getElementById('yearFilter').value = 'all';
+            document.querySelectorAll('.filter-btn').forEach(function(btn) {
+                btn.classList.remove('active', 'bg-blue-600', 'text-white');
+                btn.classList.add('bg-slate-100', 'text-slate-700');
+            });
+            var allBtn = document.querySelector('[data-status="all"]');
+            if (allBtn) { allBtn.classList.add('active', 'bg-blue-600', 'text-white'); allBtn.classList.remove('bg-slate-100', 'text-slate-700'); }
+            renderPenawaran();
+            updateStats();
+        }
+
+        function filterByStatus(status) {
+            currentFilter = status;
+            document.querySelectorAll('.filter-btn').forEach(function(btn) {
+                btn.classList.remove('active', 'bg-blue-600', 'text-white');
+                btn.classList.add('bg-slate-100', 'text-slate-700');
+            });
+            var activeBtn = document.querySelector('[data-status="' + status + '"]');
+            if (activeBtn) { activeBtn.classList.add('active', 'bg-blue-600', 'text-white'); activeBtn.classList.remove('bg-slate-100', 'text-slate-700'); }
+            applyFilters();
+        }
+
+        function updateStats() {
+            const filtered = getFilteredData();
+            document.getElementById('statTotal').textContent = filtered.length;
+            document.getElementById('statKontrak').textContent = filtered.filter(function(p) { return p.status === 'Kontrak'; }).length;
+            document.getElementById('statBelum').textContent = filtered.filter(function(p) { return p.status === 'Belum Kontrak'; }).length;
+            let totalHarga = 0;
+            filtered.forEach(function(p) { totalHarga += parseFloat(p.hargaPenawaran) || 0; });
+            document.getElementById('statModal').textContent = 'Rp ' + totalHarga.toLocaleString('id-ID');
+            document.getElementById('statProfit').textContent = 'Rp ' + (totalHarga * 0.11).toLocaleString('id-ID');
+        }
+
+        function renderPenawaran() {
+            const tbody = document.getElementById('penawaranTableBody');
+            const emptyState = document.getElementById('emptyState');
+            const filtered = getFilteredData();
+            if (filtered.length === 0) { tbody.innerHTML = ''; emptyState.classList.remove('hidden'); return; }
+            emptyState.classList.add('hidden');
+            filtered.sort(function(a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+            const isReadOnly = userAccessLevel === 'readonly';
+            var html = '';
+            filtered.forEach(function(p, index) {
+                const statusClass = p.status === 'Kontrak' ? 'badge-kontrak' : p.status === 'Belum Kontrak' ? 'badge-belum' : 'badge-ditolak';
+                const statusIcon = p.status === 'Kontrak' ? 'fa-check' : p.status === 'Belum Kontrak' ? 'fa-clock' : 'fa-times';
+                const harga = parseFloat(p.hargaPenawaran) || 0;
+                const total = harga * 1.11;
+                let specText = p.spesifikasi || '-';
+                if (p.items && Array.isArray(p.items) && p.items.length > 0) {
+                    specText = p.items.map(function(it, i) { return (i+1) + '. ' + it.nama + ' (Rp ' + it.harga.toLocaleString('id-ID') + ')'; }).join(' | ');
+                }
+                var actionButtons = '<div class="flex justify-center gap-1 flex-wrap">' +
+                    '<button onclick="showSurat(\'' + p.id + '\')" class="p-2 bg-purple-100 hover:bg-purple-200 text-purple-700 rounded-lg transition" title="Surat Penawaran"><i class="fas fa-file-alt"></i></button>';
+                if (!isReadOnly) {
+                    actionButtons += '<button onclick="editPenawaran(\'' + p.id + '\')" class="p-2 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-lg transition" title="Edit"><i class="fas fa-edit"></i></button>' +
+                        '<button onclick="deletePenawaran(\'' + p.id + '\')" class="p-2 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg transition" title="Hapus"><i class="fas fa-trash"></i></button>';
+                }
+                actionButtons += '</div>';
+                html += '<tr class="table-row">' +
+                    '<td class="px-6 py-4 text-sm">' + (index + 1) + '</td>' +
+                    '<td class="px-6 py-4 text-sm font-mono font-bold text-slate-800">' + (p.noPenawaran || '-') + '</td>' +
+                    '<td class="px-6 py-4 text-sm font-semibold text-slate-800">' + (p.namaPerusahaan || '-') + '</td>' +
+                    '<td class="px-6 py-4 text-xs text-slate-600 max-w-xs"><p class="line-clamp-2">' + specText + '</p></td>' +
+                    '<td class="px-6 py-4 text-xs text-slate-500">' + (p.tanggalPenawaran ? new Date(p.tanggalPenawaran).toLocaleDateString('id-ID') : '-') + '</td>' +
+                    '<td class="px-6 py-4 text-sm font-bold text-slate-800 text-right">Rp ' + total.toLocaleString('id-ID') + '</td>' +
+                    '<td class="px-6 py-4 text-center"><span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold ' + statusClass + '"><i class="fas ' + statusIcon + '"></i> ' + p.status + '</span></td>' +
+                    '<td class="px-6 py-4 text-center">' + actionButtons + '</td>' +
+                '</tr>';
+            });
+            tbody.innerHTML = html;
+        }
+
+        function loadCustomersToDatalist() {
+            db.ref('customers').once('value').then(snapshot => {
+                allCustomersData = [];
+                const datalist = document.getElementById('customerDataList');
+                datalist.innerHTML = '';
+                if (snapshot.exists()) {
+                    snapshot.forEach(child => {
+                        const cust = child.val();
+                        cust.id = child.key;
+                        allCustomersData.push(cust);
+                        const option = document.createElement('option');
+                        option.value = cust.name;
+                        datalist.appendChild(option);
+                    });
+                }
+            });
+        }
+
+        function pilihCustomer(namaCustomer) {
+            const cust = allCustomersData.find(c => c.name.toLowerCase() === namaCustomer.toLowerCase());
+            if (cust) {
+                document.getElementById('alamatPerusahaan').value = cust.address || '';
+                document.getElementById('kotaPerusahaan').value = cust.city || '';
+                if (cust.pic) document.getElementById('upPerhatian').value = cust.pic;
+            } else {
+                document.getElementById('alamatPerusahaan').value = '';
+                document.getElementById('kotaPerusahaan').value = '';
+                document.getElementById('upPerhatian').value = '';
+            }
+        }
+
+        // ============================================
+        // PERBAIKAN: LOGIKA SURAT (SIMPAN & LOAD EDITAN)
+        // ============================================
+        function showSurat(id) {
+            const p = penawaran.find(function(x) { return x.id === id; });
+            if (!p) return;
+            currentSuratId = id;
+            const suratContent = document.getElementById('suratContent');
+            const btnReset = document.getElementById('btnResetSurat');
+
+            // ✅ Jika ada hasil edit manual yang tersimpan, tampilkan itu apa adanya
+            if (p.suratHtml) {
+                suratContent.innerHTML = p.suratHtml;
+                btnReset.classList.remove('hidden');
+                document.getElementById('suratModal').classList.add('active');
+                window.scrollTo(0, 0);
+                return;
+            }
+
+            btnReset.classList.add('hidden');
+            const bulanIndonesia = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            const tgl = new Date(p.tanggalPenawaran);
+            const tanggalSurat = tgl.getDate() + ' ' + bulanIndonesia[tgl.getMonth()] + ' ' + tgl.getFullYear();
+            const noSurat = p.noPenawaran || '-';
+            const namaPerusahaan = p.namaPerusahaan || 'Perusahaan';
+            const upText = p.upPerhatian ? `<div style="margin-top: 5px;"><strong>UP : ${p.upPerhatian}</strong></div>` : '';
+            
+            const items = getSuratItems(p);
+            let subtotalItems = 0;
+            items.forEach(function(item) { subtotalItems += item.harga; });
+            const ppnHitung = Math.round(subtotalItems * 0.11);
+            const totalHitung = subtotalItems + ppnHitung;
+
+            let itemsHTML = '';
+            items.forEach(function(item, index) {
+                const isLast = index === items.length - 1;
+                itemsHTML += `<div style="margin-bottom: 12px; ${!isLast ? 'padding-bottom: 8px; border-bottom: 1px dotted #ccc;' : ''}">
+                    <div style="font-weight: bold; margin-bottom: 4px;">${index + 1}. ${item.nama}</div>
+                    <div style="text-align: right; color: #333;">Rp. ${item.harga.toLocaleString('id-ID')},-</div>
+                </div>`;
+            });
+
+            itemsHTML += `<div style="margin-top: 15px; border-top: 1px solid #000; padding-top: 8px;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;"><span style="font-weight: bold;">Subtotal</span><span style="font-weight: bold;">Rp. ${subtotalItems.toLocaleString('id-ID')},-</span></div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;"><span style="font-weight: bold;">PPN 11%</span><span style="font-weight: bold;">Rp. ${ppnHitung.toLocaleString('id-ID')},-</span></div>
+            </div>`;
+            
+            suratContent.innerHTML = `
+                <div>
+                    <div style="display: flex; align-items: center; margin-bottom: 15px; border-bottom: 3px solid #10b981; padding-bottom: 10px;">
+                        <div style="width: 80px; margin-right: 15px;">
+                            <img src="logo-epr.png" alt="Logo EPR" style="width: 100%; height: auto; object-fit: contain;" onerror="this.outerHTML='<div style=\\'width:80px;height:80px;background:#10b981;color:white;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:24px;border-radius:50%;\\'>EPR</div>'">
+                        </div>
+                        <div style="flex: 1;">
+                            <h1 style="font-size: 16pt; font-weight: bold; margin: 0; color: #000; text-transform: uppercase;">PT. EKAPERKASA REKABUANA</h1>
+                            <h2 style="font-size: 12pt; margin: 3px 0 0 0; font-weight: bold;">HYUNDAI ELEVATOR, ESCALATOR & TRAVELATOR</h2>
+                        </div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 20px; font-size: 11pt;">
+                        <div><div>No : ${noSurat}</div><div>Hal : Penawaran Harga Spare Part Lift</div></div>
+                        <div style="text-align: right;"><div>Medan, ${tanggalSurat}</div></div>
+                    </div>
+                    <div style="margin-bottom: 20px; font-size: 11pt; line-height: 1.6;">
+                        <div>Kepada Yth,</div>
+                        <div style="margin-top: 8px;"><strong>${namaPerusahaan}</strong><br>${p.alamatPerusahaan || 'Jl. Putri Hijau No. 3A'}<br>${p.kotaPerusahaan || 'Medan'}${upText}</div>
+                    </div>
+                    <div style="margin-bottom: 15px; font-size: 11pt;"><div>Dengan Hormat,</div></div>
+                    <div style="margin-bottom: 20px; font-size: 11pt; line-height: 1.8; text-align: justify;">
+                        <div>Sehubungan dengan adanya kerusakan spare part pada Lift Service Besar di ${namaPerusahaan}, maka bersama ini kami tawarkan harga spare part tersebut sebagai berikut :</div>
+                    </div>
+                    <div style="margin: 20px 0; font-size: 11pt;">
+                        ${itemsHTML}
+                        <div style="margin-top: 10px; border-top: 2px solid #000; padding-top: 10px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <span style="font-weight: bold; font-size: 12pt;">TOTAL JUMLAH</span>
+                                <span style="font-size: 12pt; font-weight: bold; color: #000;">Rp. ${totalHitung.toLocaleString('id-ID')},-</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="margin: 20px 0; font-size: 11pt;">
+                        <strong>Catatan :</strong>
+                        <ul style="list-style-type: disc; padding-left: 25px; margin: 10px 0; line-height: 1.8;">
+                            <li>Harga berlaku selama 1 (satu) bulan dari tanggal penawaran harga. Harga tidak mengikat, sewaktu - waktu dapat berubah</li>
+                            <li>Cara Pembayaran : 100% Sebelum pemasangan</li>
+                        </ul>
+                    </div>
+                    <div style="margin: 20px 0; font-size: 11pt; line-height: 1.8;">
+                        <div>Demikianlah surat penawaran kami ini, apabila Bapak menyetujuinya mohon ditanda tangani dan distempel, dikirim kembali via email: maintenance_epr@yahoo.co.id atau dapat menghubungi via telepon (061) 8459292.</div>
+                    </div>
+                    <div style="margin: 20px 0; font-size: 11pt;"><div>Atas perhatian dan kerja samanya kami ucapkan terima kasih.</div></div>
+                    <div class="ttd-wrapper">
+                        <div class="ttd-col">
+                            <div class="ttd-top"><div>Hormat kami,</div><div style="font-weight: bold;">PT. EKA PERKASA REKABUANA</div></div>
+                            <div class="ttd-space"></div><div class="ttd-line"></div>
+                            <div class="ttd-bottom"><div style="font-weight: bold;">Manager Maintenance</div></div>
+                        </div>
+                        <div class="ttd-col">
+                            <div class="ttd-top"><div>Disetujui Oleh,</div></div>
+                            <div class="ttd-space"></div><div class="ttd-line"></div>
+                            <div class="ttd-bottom"><div>Tanda tangan / stempel</div></div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 50px; text-align: center; font-size: 9pt; color: #333; border-top: 1px solid #ccc; padding-top: 10px;">
+                        <div>Jl. Kapten Muslim Komplek Millenium Plaza Ruko Blok B No. 5-6 - Medan - Indonesia</div>
+                        <div>Tel: (061) 845 9292 (Hunting)</div>
+                    </div>
+                </div>`;
+            document.getElementById('suratModal').classList.add('active');
+            window.scrollTo(0, 0);
+        }
+
+        function getSuratItems(p) {
+            if (p.items && Array.isArray(p.items) && p.items.length > 0) {
+                return p.items.map(function(it) { return { nama: it.nama, harga: parseFloat(it.harga) || 0 }; });
+            }
+            return parseSpesifikasi(p.spesifikasi || '', parseFloat(p.hargaPenawaran) || 0);
+        }
+
+        function parseSpesifikasi(spesifikasi, totalHarga) {
+            if (!spesifikasi) return [{ nama: 'Spare Part Lift', harga: totalHarga }];
+            const items = [];
+            const lines = spesifikasi.split(/\n|(?=\d+[\.\)]\s)|(?=[A-Z][a-z]+\s+\d{5,})/);
+            let hasExplicitPrices = false;
+            lines.forEach(function(line) {
+                line = line.trim();
+                if (!line) return;
+                line = line.replace(/^\d+[\.\)]\s*/, '');
+                const priceMatch = line.match(/(\d{5,})/);
+                let itemName = line;
+                let itemPrice = 0;
+                if (priceMatch) {
+                    itemPrice = parseInt(priceMatch[1]);
+                    itemName = line.replace(/\s*\d{5,}\s*$/, '').trim();
+                    hasExplicitPrices = true;
+                }
+                if (itemName) items.push({ nama: itemName, harga: itemPrice });
+            });
+            if (!hasExplicitPrices && items.length > 0) {
+                const hargaPerItem = Math.round(totalHarga / items.length);
+                items.forEach(function(item) { item.harga = hargaPerItem; });
+            }
+            if (items.length === 0) items.push({ nama: spesifikasi, harga: totalHarga });
+            return items;
+        }
+
+        function closeSuratModal() { document.getElementById('suratModal').classList.remove('active'); }
+        function printSurat() { window.print(); }
+
+        async function sharePDF() {
+            const suratElement = document.getElementById('suratContent');
+            const btn = event.target.closest('button');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Memproses...';
+            btn.disabled = true;
+            try {
+                const canvas = await html2canvas(suratElement, { scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#ffffff', logging: false, foreignObjectRendering: false });
+                const imgData = canvas.toDataURL('image/png');
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const pdfHeight = pdf.internal.pageSize.getHeight();
+                const imgWidth = canvas.width;
+                const imgHeight = canvas.height;
+                const ratio = Math.min(pdfWidth / imgWidth, pdfHeight / imgHeight);
+                const imgX = (pdfWidth - imgWidth * ratio) / 2;
+                const imgY = 10;
+                pdf.addImage(imgData, 'PNG', imgX, imgY, imgWidth * ratio, imgHeight * ratio);
+                
+                // ✅ PERBAIKAN: Ambil no surat dari data, bukan dari DOM yang mungkin sudah diedit
+                const pNow = penawaran.find(function(x) { return x.id === currentSuratId; });
+                const noSurat = (pNow && pNow.noPenawaran) ? pNow.noPenawaran.replace(/[/\\]/g, '-') : 'Surat';
+                const fileName = `Penawaran_${noSurat}.pdf`;
+                
+                if (navigator.share && navigator.canShare) {
+                    try {
+                        const pdfBlob = pdf.output('blob');
+                        const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
+                        if (navigator.canShare({ files: [pdfFile] })) {
+                            await navigator.share({ files: [pdfFile], title: 'Surat Penawaran', text: `Surat Penawaran No. ${noSurat} dari PT. EKA PERKASA REKABUANA` });
+                            showNotification('PDF berhasil dibagikan!', 'success');
+                            return;
+                        }
+                    } catch (shareError) { console.log('Share API gagal, fallback ke download:', shareError); }
+                }
+                pdf.save(fileName);
+                showNotification('PDF berhasil didownload!', 'success');
+            } catch (error) {
+                console.error('Error generating PDF:', error);
+                alert('Gagal membuat PDF: ' + error.message + '\n\nSilakan gunakan tombol CETAK untuk menyimpan sebagai PDF.');
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        function openModal(penawaranId) {
+            if (userAccessLevel !== 'full') { alert('⛔ AKSES DITOLAK!'); return; }
+            loadCustomersToDatalist();
+            document.getElementById('penawaranModal').classList.remove('hidden');
+            document.getElementById('penawaranModal').classList.add('flex');
+            document.getElementById('penawaranForm').reset();
+            document.getElementById('penawaranId').value = '';
+            document.getElementById('ppnAmount').value = '';
+            document.getElementById('totalWithPPN').textContent = 'Rp 0';
+            document.getElementById('alamatPerusahaan').value = '';
+            document.getElementById('kotaPerusahaan').value = '';
+            document.getElementById('spesifikasiContainer').innerHTML = '';
+            
+            if (penawaranId) {
+                const p = penawaran.find(function(x) { return x.id === penawaranId; });
+                if (p) {
+                    document.getElementById('modalTitle').textContent = 'Edit Penawaran';
+                    document.getElementById('penawaranId').value = p.id;
+                    document.getElementById('noPenawaran').value = p.noPenawaran || '';
+                    document.getElementById('namaPerusahaan').value = p.namaPerusahaan || '';
+                    document.getElementById('alamatPerusahaan').value = p.alamatPerusahaan || '';
+                    document.getElementById('kotaPerusahaan').value = p.kotaPerusahaan || '';
+                    document.getElementById('upPerhatian').value = p.upPerhatian || '';
+                    document.getElementById('tanggalPenawaran').value = p.tanggalPenawaran || '';
+                    document.getElementById('status').value = p.status || 'Belum Kontrak';
+                    
+                    let itemsToLoad = [];
+                    if (p.items && Array.isArray(p.items) && p.items.length > 0) {
+                        itemsToLoad = p.items;
+                    } else if (p.spesifikasi) {
+                        const parsed = parseSpesifikasi(p.spesifikasi, parseFloat(p.hargaPenawaran) || 0);
+                        itemsToLoad = parsed.map(function(it) {
+                            return { nama: it.nama, harga: parsed.length === 1 ? (parseFloat(p.hargaPenawaran) || 0) : '' };
+                        });
+                    }
+                    if (itemsToLoad.length === 0) itemsToLoad = [{ nama: '', harga: '' }];
+                    itemsToLoad.forEach(function(it) { addSpesifikasiRow(it.nama, it.harga); });
+                    updateTotalSpesifikasi();
+                }
+            } else {
+                document.getElementById('modalTitle').textContent = 'Penawaran Baru';
+                document.getElementById('tanggalPenawaran').value = new Date().toISOString().split('T')[0];
+                addSpesifikasiRow('', '');
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('penawaranModal').classList.add('hidden');
+            document.getElementById('penawaranModal').classList.remove('flex');
+        }
+
+        function checkAndCreatePO(penawaranId, penawaranData) {
+            if (penawaranData.status === 'Kontrak') {
+                db.ref('po_masuk').orderByChild('penawaranId').equalTo(penawaranId).once('value', snapshot => {
+                    if (!snapshot.exists()) { createPOFromPenawaran(penawaranId, penawaranData); }
+                });
+            }
+        }
+
+        function createPOFromPenawaran(penawaranId, penawaranData) {
+            console.log('📦 Membuat PO dari penawaran:', penawaranData);
+            const noPenawaran = penawaranData.noPenawaran || '';
+            const tanggalPenawaran = penawaranData.tanggalPenawaran || new Date().toISOString().split('T')[0];
+            const namaPerusahaan = penawaranData.namaPerusahaan || '';
+            
+            let spesifikasi;
+            if (penawaranData.items && Array.isArray(penawaranData.items) && penawaranData.items.length > 0) {
+                spesifikasi = penawaranData.items.map(function(it, i) {
+                    return (i + 1) + '. ' + it.nama + ' Rp ' + (parseFloat(it.harga) || 0).toLocaleString('id-ID');
+                }).join('\n');
+            } else {
+                spesifikasi = penawaranData.spesifikasi || '';
+                if (spesifikasi && !spesifikasi.includes('\n')) {
+                    spesifikasi = spesifikasi.replace(/(\d+\.)/g, '\n$1').trim();
+                }
+            }
+            
+            const subtotal = parseFloat(penawaranData.hargaPenawaran) || 0;
+            const ppn = Math.round(subtotal * 0.11);
+            const total = subtotal + ppn;
+            
+            const poData = {
+                noPo: noPenawaran, tglPo: tanggalPenawaran, proyek: namaPerusahaan, sparepart: spesifikasi, noBpb: '-',
+                harga: subtotal, subtotal: subtotal, ppn: ppn, total: total, penawaranId: penawaranId,
+                createdAt: Date.now(), createdBy: currentUser ? currentUser.username : 'system',
+                sudahPiutang: false, timestamp: Date.now()
+            };
+            
+            db.ref('po_masuk').push(poData).then(() => {
+                console.log('✅ PO berhasil dibuat');
+                showNotification(`PO ${noPenawaran} otomatis dibuat!`, 'success');
+            }).catch(err => { console.error('❌ Gagal membuat PO:', err); });
+        }
+
+        function savePenawaran(e) {
+            e.preventDefault();
+            if (userAccessLevel !== 'full') { alert(' AKSES DITOLAK!'); return; }
+            
+            const items = getSpesifikasiItems();
+            if (items.length === 0) { alert('Isi minimal 1 item spesifikasi!'); return; }
+            const adaTanpaHarga = items.some(function(it) { return it.harga <= 0; });
+            if (adaTanpaHarga) { alert('Semua item harus punya harga (> 0)!'); return; }
+            
+            const subtotal = items.reduce(function(sum, it) { return sum + it.harga; }, 0);
+            const spesifikasiStr = items.map(function(it, i) {
+                return (i + 1) + '. ' + it.nama + ' Rp ' + it.harga.toLocaleString('id-ID');
+            }).join('\n');
+            
+            const penawaranId = document.getElementById('penawaranId').value;
+            const penawaranData = {
+                noPenawaran: document.getElementById('noPenawaran').value,
+                namaPerusahaan: document.getElementById('namaPerusahaan').value,
+                alamatPerusahaan: document.getElementById('alamatPerusahaan').value,
+                kotaPerusahaan: document.getElementById('kotaPerusahaan').value,
+                upPerhatian: document.getElementById('upPerhatian').value,
+                spesifikasi: spesifikasiStr,
+                items: items,
+                hargaPenawaran: subtotal,
+                tanggalPenawaran: document.getElementById('tanggalPenawaran').value,
+                status: document.getElementById('status').value,
+                suratHtml: null, // ✅ Reset surat manual jika data form diubah
+                updatedAt: Date.now(),
+                updatedBy: currentUser.username
+            };
+            
+            if (penawaranId) {
+                db.ref('penawaran_maintenance/' + penawaranId).once('value', snapshot => {
+                    const oldData = snapshot.val();
+                    const statusBerubah = oldData && oldData.status !== penawaranData.status;
+                    const jadiKontrak = statusBerubah && penawaranData.status === 'Kontrak';
+                    
+                    db.ref('penawaran_maintenance/' + penawaranId).update(penawaranData).then(() => {
+                        if (jadiKontrak) { console.log('🔄 Status berubah jadi Kontrak, membuat PO...'); createPOFromPenawaran(penawaranId, penawaranData); }
+                        closeModal();
+                        showNotification('Penawaran berhasil diperbarui!', 'success');
+                    }).catch(err => alert('Gagal update: ' + err.message));
+                });
+            } else {
+                penawaranData.createdBy = currentUser.username;
+                penawaranData.createdByName = currentUser.nama || currentUser.username;
+                penawaranData.createdAt = Date.now();
+                
+                db.ref('penawaran_maintenance').push(penawaranData).then((snapshot) => {
+                    const newId = snapshot.key;
+                    if (penawaranData.status === 'Kontrak') {
+                        console.log('🔄 Penawaran baru langsung Kontrak, membuat PO...');
+                        createPOFromPenawaran(newId, penawaranData);
+                    }
+                    closeModal();
+                    showNotification('Penawaran berhasil dibuat!', 'success');
+                }).catch(err => alert('Gagal simpan: ' + err.message));
+            }
+        }
+
+        function setupStatusListener() {
+            db.ref('penawaran_maintenance').on('child_changed', snapshot => {
+                const data = snapshot.val();
+                const id = snapshot.key;
+                if (data.status === 'Kontrak') { checkAndCreatePO(id, data); }
+            });
+        }
+
+        function editPenawaran(id) { if (userAccessLevel !== 'full') { alert('⛔ AKSES DITOLAK!'); return; } openModal(id); }
+
+        function deletePenawaran(id) {
+            if (userAccessLevel !== 'full') { alert('⛔ AKSES DITOLAK!'); return; }
+            if (confirm('Yakin ingin menghapus penawaran ini?')) {
+                db.ref('penawaran_maintenance/' + id).remove().then(function() { showNotification('Penawaran dihapus!', 'success'); })
+                .catch(function(err) { alert('Gagal hapus: ' + err.message); });
+            }
+        }
+
+        document.querySelectorAll('input[name="exportType"]').forEach(function(radio) {
+            radio.addEventListener('change', function() {
+                document.getElementById('exportMonthOption').classList.toggle('hidden', this.value !== 'monthly');
+                document.getElementById('exportYearOption').classList.toggle('hidden', this.value === 'all' || this.value === 'filtered');
+            });
+        });
+        document.getElementById('exportMonth').value = new Date().getMonth();
+
+        function openExportModal() {
+            if (penawaran.length === 0) { alert('Tidak ada data untuk diekspor!'); return; }
+            document.getElementById('exportModal').classList.remove('hidden');
+            document.getElementById('exportModal').classList.add('flex');
+        }
+
+        function closeExportModal() {
+            document.getElementById('exportModal').classList.add('hidden');
+            document.getElementById('exportModal').classList.remove('flex');
+        }
+
+        function doExport() {
+            const exportType = document.querySelector('input[name="exportType"]:checked').value;
+            const exportMonth = parseInt(document.getElementById('exportMonth').value);
+            const exportYear = parseInt(document.getElementById('exportYear').value);
+            const exportStatus = document.getElementById('exportStatus').value;
+            let dataToExport = [...penawaran];
+            let filename = '', sheetName = 'Penawaran Maintenance';
+            if (exportType === 'monthly') {
+                dataToExport = dataToExport.filter(function(p) { if (!p.tanggalPenawaran) return false; const date = new Date(p.tanggalPenawaran); return date.getMonth() === exportMonth && date.getFullYear() === exportYear; });
+                filename = 'Penawaran_Maintenance_' + monthNames[exportMonth] + '_' + exportYear;
+                sheetName = monthNames[exportMonth] + ' ' + exportYear;
+            } else if (exportType === 'yearly') {
+                dataToExport = dataToExport.filter(function(p) { if (!p.tanggalPenawaran) return false; return new Date(p.tanggalPenawaran).getFullYear() === exportYear; });
+                filename = 'Penawaran_Maintenance_Tahun_' + exportYear;
+                sheetName = 'Tahun ' + exportYear;
+            } else if (exportType === 'filtered') {
+                dataToExport = getFilteredData();
+                filename = 'Penawaran_Maintenance_Filter_' + new Date().toISOString().split('T')[0];
+                sheetName = 'Data Filtered';
+            } else {
+                filename = 'Penawaran_Maintenance_Semua_' + new Date().toISOString().split('T')[0];
+                sheetName = 'Semua Data';
+            }
+            if (exportStatus !== 'all') { dataToExport = dataToExport.filter(function(p) { return p.status === exportStatus; }); }
+            if (dataToExport.length === 0) { alert('Tidak ada data yang sesuai dengan filter!'); return; }
+            dataToExport.sort(function(a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+            let totalHarga = 0, totalKontrak = 0, totalBelum = 0, totalDitolak = 0;
+            dataToExport.forEach(function(p) {
+                totalHarga += parseFloat(p.hargaPenawaran) || 0;
+                if (p.status === 'Kontrak') totalKontrak++;
+                if (p.status === 'Belum Kontrak') totalBelum++;
+                if (p.status === 'Ditolak') totalDitolak++;
+            });
+            const excelData = dataToExport.map(function(p, index) {
+                const harga = parseFloat(p.hargaPenawaran) || 0;
+                const ppn = harga * 0.11;
+                const total = harga + ppn;
+                let specText = p.spesifikasi || '-';
+                if (p.items && Array.isArray(p.items) && p.items.length > 0) {
+                    specText = p.items.map(function(it, i) { return (i+1) + '. ' + it.nama + ' Rp ' + it.harga.toLocaleString('id-ID'); }).join('\n');
+                }
+                return {
+                    'No': index + 1, 'No. Penawaran': p.noPenawaran || '-', 'Tanggal Penawaran': p.tanggalPenawaran ? new Date(p.tanggalPenawaran).toLocaleDateString('id-ID') : '-',
+                    'Nama Perusahaan': p.namaPerusahaan || '-', 'UP': p.upPerhatian || '-', 'Spesifikasi Produk': specText,
+                    'Harga (Rp)': harga, 'PPN 11% (Rp)': ppn, 'Total (Rp)': total, 'Status': p.status || '-',
+                    'Dibuat Oleh': p.createdByName || p.createdBy || '-', 'Tanggal Input': p.createdAt ? new Date(p.createdAt).toLocaleDateString('id-ID') : '-'
+                };
+            });
+            excelData.push({});
+            excelData.push({ 'No': '', 'No. Penawaran': 'RINGKASAN', 'Tanggal Penawaran': '', 'Nama Perusahaan': '', 'UP': '', 'Spesifikasi Produk': '', 'Harga (Rp)': totalHarga, 'PPN 11% (Rp)': totalHarga * 0.11, 'Total (Rp)': totalHarga * 1.11, 'Status': '', 'Dibuat Oleh': '', 'Tanggal Input': '' });
+            excelData.push({ 'No': '', 'No. Penawaran': 'Total Kontrak', 'Tanggal Penawaran': '', 'Nama Perusahaan': '', 'UP': '', 'Spesifikasi Produk': '', 'Harga (Rp)': '', 'PPN 11% (Rp)': '', 'Total (Rp)': '', 'Status': '', 'Dibuat Oleh': totalKontrak + ' item', 'Tanggal Input': '' });
+            excelData.push({ 'No': '', 'No. Penawaran': 'Total Belum Kontrak', 'Tanggal Penawaran': '', 'Nama Perusahaan': '', 'UP': '', 'Spesifikasi Produk': '', 'Harga (Rp)': '', 'PPN 11% (Rp)': '', 'Total (Rp)': '', 'Status': '', 'Dibuat Oleh': totalBelum + ' item', 'Tanggal Input': '' });
+            excelData.push({ 'No': '', 'No. Penawaran': 'Total Ditolak', 'Tanggal Penawaran': '', 'Nama Perusahaan': '', 'UP': '', 'Spesifikasi Produk': '', 'Harga (Rp)': '', 'PPN 11% (Rp)': '', 'Total (Rp)': '', 'Status': '', 'Dibuat Oleh': totalDitolak + ' item', 'Tanggal Input': '' });
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.json_to_sheet(excelData);
+            ws['!cols'] = [{ wch: 5 }, { wch: 20 }, { wch: 15 }, { wch: 25 }, { wch: 15 }, { wch: 40 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 20 }, { wch: 15 }];
+            XLSX.utils.book_append_sheet(wb, ws, sheetName);
+            XLSX.writeFile(wb, filename + '.xlsx');
+            closeExportModal();
+            showNotification('Berhasil mengekspor ' + dataToExport.length + ' data ke Excel!', 'success');
+        }
+
+        function showNotification(message, type) {
+            const notification = document.createElement('div');
+            notification.className = 'fixed top-4 right-4 z-[99999] px-6 py-3 rounded-lg shadow-lg text-white font-medium fade-in ' + (type === 'success' ? 'bg-green-600' : 'bg-red-600');
+            notification.innerHTML = '<i class="fas fa-check-circle mr-2"></i>' + message;
+            document.body.appendChild(notification);
+            setTimeout(function() {
+                notification.style.opacity = '0';
+                notification.style.transition = 'opacity 0.3s';
+                setTimeout(function() { notification.remove(); }, 300);
+            }, 3000);
+        }
+
+        document.getElementById('penawaranModal').addEventListener('click', function(e) { if (e.target.id === 'penawaranModal') closeModal(); });
+        document.getElementById('exportModal').addEventListener('click', function(e) { if (e.target.id === 'exportModal') closeExportModal(); });
+        document.getElementById('suratModal').addEventListener('click', function(e) { if (e.target.id === 'suratModal') closeSuratModal(); });
+
+        function editModeSurat() {
+            const content = document.getElementById('suratContent');
+            const btnEdit = document.getElementById('btnEditSurat');
+            const btnSimpan = document.getElementById('btnSimpanSurat');
+            const editableElements = content.querySelectorAll('div, p, span, strong, ul, li');
+            editableElements.forEach(el => { el.setAttribute('contenteditable', 'true'); el.style.border = '1px dashed #ccc'; el.style.padding = '2px'; });
+            btnEdit.classList.add('hidden');
+            btnSimpan.classList.remove('hidden');
+        }
+
+        // ============================================
+        // PERBAIKAN: SIMPAN ISI HTML SURAT KE DATABASE
+        // ============================================
+        function simpanEditSurat() {
+            if (!currentSuratId) return;
+            const content = document.getElementById('suratContent');
+            const btnEdit = document.getElementById('btnEditSurat');
+            const btnSimpan = document.getElementById('btnSimpanSurat');
+            
+            // Bersihkan atribut edit agar tidak tersimpan sebagai HTML kotor
+            content.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+            content.querySelectorAll('div, p, span, strong, ul, li').forEach(el => {
+                el.style.border = '';
+                el.style.padding = '';
+            });
+
+            // ✅ AMBIL ISI HTML HASIL EDIT DAN SIMPAN
+            const htmlHasilEdit = content.innerHTML;
+
+            db.ref('penawaran_maintenance/' + currentSuratId).update({
+                suratHtml: htmlHasilEdit,
+                updatedAt: Date.now(),
+                updatedBy: currentUser.username
+            }).then(function() {
+                btnEdit.classList.remove('hidden');
+                btnSimpan.classList.add('hidden');
+                showNotification('✅ Isi surat berhasil disimpan!', 'success');
+            }).catch(function(err) {
+                alert('Gagal simpan: ' + err.message);
+            });
+        }
+
+        // Kembalikan surat ke format otomatis dari data form
+        function resetSurat() {
+            if (!currentSuratId) return;
+            if (!confirm('Hapus hasil edit manual dan kembalikan surat ke format awal (sesuai data form)?')) return;
+            
+            db.ref('penawaran_maintenance/' + currentSuratId).update({ suratHtml: null }).then(function() {
+                const p = penawaran.find(function(x) { return x.id === currentSuratId; });
+                if (p) delete p.suratHtml; // Hapus dari cache lokal
+                closeSuratModal();
+                setTimeout(function() { showSurat(currentSuratId); }, 300);
+                showNotification('Surat dikembalikan ke format awal.', 'success');
+            }).catch(function(err) {
+                alert('Gagal: ' + err.message);
+            });
+        }
+
+        window.onload = function() {
+            const hasAccess = checkAccess();
+            if (hasAccess) {
+                loadPenawaran();
+                filterByStatus('all');
+                setupStatusListener();
+            }
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Stok Barang - PT. EKAPERKASA REKABUANA</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f5f5f5; }
+        #loading-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: white; z-index: 9999; display: flex; flex-direction: column; justify-content: center; align-items: center; font-size: 18px; color: #333; }
+        .spinner { border: 4px solid #f3f3f3; border-top: 4px solid #2E7D32; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin-bottom: 15px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .header { background: #2E7D32; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
+        .logo-header { display: flex; align-items: center; gap: 15px; }
+        .logo { width: 50px; height: 50px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #2E7D32; font-weight: bold; font-size: 20px; }
+        .user-info { display: flex; align-items: center; gap: 10px; }
+        .nav-bar { background: #f4f4f4; padding: 10px 20px; border-bottom: 2px solid #2E7D32; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .btn { padding: 8px 16px; border: none; border-radius: 5px; cursor: pointer; font-size: 13px; font-weight: bold; text-decoration: none; display: inline-block; color: white; transition: 0.2s; }
+        .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn-green { background: #4CAF50; } .btn-blue { background: #2196F3; } 
+        .btn-orange { background: #ff9800; } .btn-red { background: #f44336; }
+        .btn-purple { background: #9C27B0; } .btn-brown { background: #795548; }
+        .btn-cyan { background: #00BCD4; } .btn-sm { padding: 5px 10px; font-size: 11px; }
+        .container { padding: 20px; max-width: 1200px; margin: 0 auto; display: none; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .tabs { display: flex; gap: 5px; margin-bottom: 20px; border-bottom: 2px solid #ddd; }
+        .tab { padding: 10px 20px; cursor: pointer; background: #eee; border-radius: 5px 5px 0 0; font-weight: bold; color: #666; }
+        .tab.active { background: #2E7D32; color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; vertical-align: middle; }
+        th { background: #2E7D32; color: white; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; }
+        .stats-row { display: flex; gap: 15px; margin-bottom: 20px; flex-wrap: wrap; }
+        .stat-card { flex: 1; min-width: 150px; background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); text-align: center; border-left: 4px solid #2E7D32; }
+        .stat-card h3 { font-size: 24px; color: #333; }
+        .stat-card p { font-size: 12px; color: #666; }
+        .manual-input-area { display: none; margin-top: 10px; padding: 15px; background: #e8f5e9; border-radius: 5px; border: 1px dashed #4CAF50; }
+        .manual-input-area.active { display: block; }
+        .status-deteksi { margin-bottom: 15px; padding: 10px; border-radius: 4px; font-size: 13px; display: none; }
+        .status-deteksi.found { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .status-deteksi.not-found { background: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-overlay.active { display: flex; }
+        .modal-content { background: white; border-radius: 10px; padding: 25px; width: 90%; max-width: 500px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid #2E7D32; padding-bottom: 10px; }
+        .modal-header h3 { color: #2E7D32; margin: 0; }
+        .close-btn { background: none; border: none; font-size: 24px; cursor: pointer; color: #999; }
+        .search-box { padding: 10px; width: 100%; max-width: 400px; border: 1px solid #ddd; border-radius: 5px; font-size: 13px; margin-bottom: 10px; }
+        
+        /* ✅ PERINGATAN READ-ONLY */
+        .readonly-banner {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+            display: none;
+            align-items: center;
+            gap: 15px;
+        }
+        .readonly-banner.active { display: flex; }
+        .readonly-banner i { font-size: 32px; color: #ffc107; }
+        .readonly-banner .text { flex: 1; }
+        .readonly-banner .text h4 { color: #856404; margin-bottom: 5px; }
+        .readonly-banner .text p { color: #856404; font-size: 13px; margin: 0; }
+        
+        .admin-only { display: block; }
+        .admin-only.hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <div id="loading-screen">
+        <div class="spinner"></div>
+        <p id="loading-text">Memuat Sistem...</p>
+    </div>
+
+    <div class="header">
+        <div class="logo-header">
+            <div class="logo">EPR</div>
+            <h2>Sistem Stok Barang</h2>
+        </div>
+        <div class="user-info">
+            <span id="userBadge" style="background:rgba(255,255,255,0.2); padding:5px 10px; border-radius:15px; font-size:12px;">Admin</span>
+            <button class="btn btn-red btn-sm" onclick="doLogout()">LOGOUT</button>
+        </div>
+    </div>
+
+    <div class="nav-bar">
+        <span style="font-weight:bold; color:#333;">🔄 Pindah Sistem:</span>
+        <a href="index.html" class="btn btn-blue btn-sm">🏠 Home</a>
+        <a href="sistem-piutang.html" class="btn btn-green btn-sm">💰 Piutang</a>
+        <a href="service.html" class="btn btn-orange btn-sm">🔧 Service</a>
+        <a href="sistem-customer.html" class="btn btn-brown btn-sm">👥 Customer</a>
+        <a href="pesananbarang.html" class="btn btn-cyan btn-sm">📦 Bon Pemesanan</a>
+        <a href="suratpesanan.html" class="btn btn-brown btn-sm">📋 Surat Pesanan</a>
+    </div>
+
+    <div class="container" id="main-container">
+        <!-- ✅ BANNER READ-ONLY (muncul jika bukan Admin Barang) -->
+        <div id="readonlyBanner" class="readonly-banner">
+            <i class="fas fa-lock"></i>
+            <div class="text">
+                <h4>⚠️ Mode Lihat Saja (Read-Only)</h4>
+                <p>Anda tidak memiliki akses untuk input/edit data stok. Hanya <strong>Admin Barang</strong> yang dapat melakukan perubahan.</p>
+            </div>
+        </div>
+
+        <div class="tabs">
+            <div class="tab active" onclick="switchTab('stok')">📊 Dashboard Stok</div>
+            <div class="tab admin-only" onclick="switchTab('beli')">🛒 Pembelian (Masuk)</div>
+            <div class="tab admin-only" onclick="switchTab('jual')">💸 Penjualan (Keluar)</div>
+            <div class="tab" onclick="switchTab('pinjam')">📝 Peminjaman</div>
+        </div>
+
+        <!-- 1. DASHBOARD STOK -->
+        <div id="tab-stok" class="tab-content active">
+            <div class="stats-row">
+                <div class="stat-card"><h3 id="totalItem">0</h3><p>Total Jenis Barang</p></div>
+                <div class="stat-card"><h3 id="totalQty">0</h3><p>Total Quantity</p></div>
+                <div class="stat-card" style="border-color:#f44336;"><h3 id="totalValue">Rp 0</h3><p>Total Nilai Aset</p></div>
+            </div>
+            <div class="card">
+                <h3>Daftar Stok Barang</h3>
+                <div style="margin: 10px 0;">
+                    <input type="text" id="searchStok" placeholder="Cari nama barang..." onkeyup="renderStok()" style="padding:8px; width:300px; border:1px solid #ddd; border-radius:4px;">
+                </div>
+                <table>
+                    <thead><tr><th>Kode</th><th>Nama Barang</th><th>Stok</th><th>Harga Beli (Avg)</th><th>Harga Jual</th><th>Nilai Aset</th></tr></thead>
+                    <tbody id="tableStok"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 2. PEMBELIAN -->
+        <div id="tab-beli" class="tab-content">
+            <div class="card admin-only">
+                <h3>Input Pembelian Barang</h3>
+                <div class="form-group">
+                    <label>Nama Barang *</label>
+                    <input type="text" id="beliNama" list="datalistKnownItems" placeholder="Ketik nama barang (akan muncul saran dari Pesanan Barang)">
+                </div>
+                <div class="form-group"><label>Jumlah Masuk *</label><input type="number" id="beliJumlah" min="1"></div>
+                <div class="form-group"><label>Harga Beli Satuan (Rp) *</label><input type="number" id="beliHarga"></div>
+                <div class="form-group"><label>Keterangan</label><textarea id="beliKet" rows="2"></textarea></div>
+                <button class="btn btn-green" onclick="simpanPembelian()">💾 Simpan Pembelian</button>
+            </div>
+            <div class="card">
+                <h3>Riwayat Pembelian</h3>
+                <table>
+                    <thead><tr><th>Tanggal</th><th>Barang</th><th>Jumlah</th><th>Harga Satuan</th><th>Total Harga</th><th>Ket</th><th class="admin-only">Aksi</th></tr></thead>
+                    <tbody id="tableRiwayatBeli"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 3. PENJUALAN -->
+        <div id="tab-jual" class="tab-content">
+            <div class="card admin-only">
+                <h3>Input Penjualan Barang</h3>
+                <div class="form-group">
+                    <label>Pilih Barang *</label>
+                    <select id="jualBarangSelect" onchange="handleJualSelectChange()">
+                        <option value="">-- Pilih dari Daftar --</option>
+                        <option value="MANUAL_MODE">✨ Ketik Manual / Barang Baru</option>
+                    </select>
+                </div>
+                <div id="jualManualArea" class="manual-input-area">
+                    <div class="form-group">
+                        <label>Nama Barang (Ketik Langsung) *</label>
+                        <input type="text" id="jualNamaManual" list="datalistKnownItems" placeholder="Contoh: Kabel Elevator Type A">
+                    </div>
+                    <div id="jualManualStatus" class="status-deteksi"></div>
+                    <div class="form-group"><label>Harga Jual Satuan (Rp) *</label><input type="number" id="jualHargaManual"></div>
+                    <div class="form-group"><label>Keterangan</label><input type="text" id="jualKetManual" placeholder="Opsional..."></div>
+                </div>
+                <div id="jualStokInfo" class="form-group" style="display:none;">
+                    <label>Stok Tersedia: <span id="stokTersedia" style="font-weight:bold; color:#2E7D32;">0</span></label>
+                </div>
+                <div class="form-group"><label>Jumlah Keluar *</label><input type="number" id="jualJumlah" min="1"></div>
+                <div class="form-group" id="jualHargaOtomatisGroup" style="display:none;">
+                    <label>Harga Jual Satuan (Rp)</label>
+                    <input type="number" id="jualHarga">
+                </div>
+                <div class="form-group"><label>Nama Pembeli / Customer</label><input type="text" id="jualPembeli"></div>
+                <button class="btn btn-orange" onclick="simpanPenjualan()">💸 Proses Penjualan</button>
+            </div>
+            <div class="card">
+                <h3>Riwayat Penjualan</h3>
+                <table>
+                    <thead><tr><th>Tanggal</th><th>Barang</th><th>Pembeli</th><th>Jumlah</th><th>Total Jual</th><th>Ket</th><th class="admin-only">Aksi</th></tr></thead>
+                    <tbody id="tableRiwayatJual"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 4. PEMINJAMAN -->
+        <div id="tab-pinjam" class="tab-content">
+            <div class="card admin-only">
+                <h3>Form Peminjaman Barang</h3>
+                <div class="form-group">
+                    <label>Pilih Barang *</label>
+                    <select id="pinjamBarangSelect" onchange="handlePinjamSelectChange()">
+                        <option value="">-- Pilih dari Daftar --</option>
+                        <option value="MANUAL_MODE">✨ Ketik Manual / Barang Baru</option>
+                    </select>
+                </div>
+                <div id="pinjamManualArea" class="manual-input-area">
+                    <div class="form-group">
+                        <label>Nama Barang (Ketik Langsung) *</label>
+                        <input type="text" id="pinjamNamaManual" list="datalistKnownItems" placeholder="Contoh: Tang Kombinasi">
+                    </div>
+                    <div id="pinjamManualStatus" class="status-deteksi"></div>
+                </div>
+                <div class="form-group"><label>Jumlah Dipinjam *</label><input type="number" id="pinjamJumlah" min="1"></div>
+                <div class="form-group"><label>Peminjam (Nama/Divisi) *</label><input type="text" id="pinjamOrang"></div>
+                <div class="form-group"><label>Tanggal Pinjam</label><input type="date" id="pinjamTglMulai"></div>
+                <div class="form-group"><label>Tanggal Kembali (Rencana)</label><input type="date" id="pinjamTglKembali"></div>
+                <button class="btn btn-purple" onclick="simpanPeminjaman()">📝 Catat Peminjaman</button>
+            </div>
+            <div class="card">
+                <h3>Daftar Peminjaman Aktif</h3>
+                <div style="margin: 15px 0;">
+                    <input type="text" id="searchPinjam" class="search-box" placeholder="🔍 Cari berdasarkan nama barang, peminjam, atau kode..." onkeyup="renderPinjam()">
+                    <button class="btn btn-blue btn-sm" onclick="document.getElementById('searchPinjam').value=''; renderPinjam();">🔄 Reset</button>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Barang</th>
+                            <th>Peminjam</th>
+                            <th>Jml</th>
+                            <th>Tgl Pinjam</th>
+                            <th>Tgl Kembali</th>
+                            <th>Status & Approval</th>
+                            <th>Sumber</th>
+                            <th class="admin-only">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tablePinjam"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <datalist id="datalistKnownItems"></datalist>
+
+    <!-- MODAL EDIT PEMBELIAN -->
+    <div id="modalEditBeli" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>✏️ Edit Riwayat Pembelian</h3>
+                <button class="close-btn" onclick="closeModalEdit('modalEditBeli')">×</button>
+            </div>
+            <input type="hidden" id="editBeliId">
+            <div class="form-group"><label>Nama Barang</label><input type="text" id="editBeliNama" readonly style="background:#f0f0f0;"></div>
+            <div class="form-group"><label>Jumlah (Update Stok)</label><input type="number" id="editBeliJumlah" min="1"></div>
+            <div class="form-group"><label>Harga Satuan (Rp)</label><input type="number" id="editBeliHarga"></div>
+            <div class="form-group"><label>Keterangan</label><textarea id="editBeliKet" rows="2"></textarea></div>
+            <div style="margin-top: 20px; text-align: right;">
+                <button class="btn btn-red" onclick="closeModalEdit('modalEditBeli')">Batal</button>
+                <button class="btn btn-green" onclick="updatePembelian()">💾 Simpan Perubahan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL EDIT PENJUALAN -->
+    <div id="modalEditJual" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>✏️ Edit Riwayat Penjualan</h3>
+                <button class="close-btn" onclick="closeModalEdit('modalEditJual')">×</button>
+            </div>
+            <input type="hidden" id="editJualId">
+            <input type="hidden" id="editJualKodeBarang">
+            <div class="form-group"><label>Nama Barang</label><input type="text" id="editJualNama" readonly style="background:#f0f0f0;"></div>
+            <div class="form-group"><label>Jumlah Keluar (Update Stok)</label><input type="number" id="editJualJumlah" min="1"></div>
+            <div class="form-group"><label>Nama Pembeli</label><input type="text" id="editJualPembeli"></div>
+            <div class="form-group"><label>Keterangan</label><input type="text" id="editJualKet"></div>
+            <div style="margin-top: 20px; text-align: right;">
+                <button class="btn btn-red" onclick="closeModalEdit('modalEditJual')">Batal</button>
+                <button class="btn btn-orange" onclick="updatePenjualan()">💾 Simpan Perubahan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL EDIT PEMINJAMAN -->
+    <div id="modalEditPinjam" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>✏️ Edit Data Peminjaman</h3>
+                <button class="close-btn" onclick="closeModalEdit('modalEditPinjam')">×</button>
+            </div>
+            <input type="hidden" id="editPinjamId">
+            <div class="form-group"><label>Nama Barang</label><input type="text" id="editPinjamNama" readonly style="background:#f0f0f0;"></div>
+            <div class="form-group"><label>Jumlah Dipinjam</label><input type="number" id="editPinjamJumlah" min="1"></div>
+            <div class="form-group"><label>Peminjam</label><input type="text" id="editPinjamOrang"></div>
+            <div class="form-group"><label>Tanggal Kembali (Rencana)</label><input type="date" id="editPinjamTglKembali"></div>
+            <div style="margin-top: 20px; text-align: right;">
+                <button class="btn btn-red" onclick="closeModalEdit('modalEditPinjam')">Batal</button>
+                <button class="btn btn-purple" onclick="updatePeminjaman()">💾 Simpan Perubahan</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyA5BtvR1HQOgi4ZttTNflF8BRfxxL0klB0",
+            authDomain: "sistem-piutang-epr-52934.firebaseapp.com",
+            databaseURL: "https://sistem-piutang-epr-52934-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "sistem-piutang-epr-52934",
+            storageBucket: "sistem-piutang-epr-52934.firebasestorage.app",
+            messagingSenderId: "1087925532487",
+            appId: "1:1087925532487:web:a2f89cc91b17a9596a7e62"
+        };
+
+        let db;
+        try {
+            firebase.initializeApp(firebaseConfig);
+            db = firebase.database();
+        } catch(e) { 
+            console.error('Firebase error:', e); 
+            document.getElementById('loading-text').textContent = "Error: Gagal memuat sistem.";
+        }
+
+        let dataStok = {}; 
+        let dataPinjam = [];
+        let riwayatBeliData = {}; 
+        let riwayatJualData = {}; 
+        let knownItemsFromOrders = [];
+        let isAdminBarang = false;
+        let currentUserRole = '';
+
+        // ✅ FUNGSI CEK ROLE ADMIN BARANG
+        function checkRole() {
+            const session = sessionStorage.getItem('epr_session');
+            if (session) {
+                try {
+                    const user = JSON.parse(session);
+                    currentUserRole = user.role || '';
+                    isAdminBarang = (currentUserRole === 'Admin Barang');
+                    
+                    const badge = document.getElementById('userBadge');
+                    if(badge) badge.textContent = currentUserRole || 'Admin';
+                    
+                    // ✅ TAMPIL/SEMBUNYIKAN UI BERDASARKAN ROLE
+                    applyRoleBasedUI();
+                } catch(e) {}
+            }
+        }
+
+        // ✅ TERAPKAN UI BERDASARKAN ROLE
+        function applyRoleBasedUI() {
+            const readonlyBanner = document.getElementById('readonlyBanner');
+            const adminOnlyElements = document.querySelectorAll('.admin-only');
+            
+            if (!isAdminBarang) {
+                // Bukan Admin Barang → tampilkan banner, sembunyikan form input
+                if (readonlyBanner) readonlyBanner.classList.add('active');
+                adminOnlyElements.forEach(el => el.classList.add('hidden'));
+            } else {
+                // Admin Barang → sembunyikan banner, tampilkan form input
+                if (readonlyBanner) readonlyBanner.classList.remove('active');
+                adminOnlyElements.forEach(el => el.classList.remove('hidden'));
+            }
+        }
+
+        // ✅ FUNGSI VALIDASI: HANYA ADMIN BARANG
+        function requireAdminBarang() {
+            if (!isAdminBarang) {
+                alert('⛔ AKSES DITOLAK!\n\nHanya Admin Barang yang dapat melakukan aksi ini.\n\nRole Anda: ' + (currentUserRole || 'Tidak diketahui'));
+                return false;
+            }
+            return true;
+        }
+
+        if(firebase.auth) {
+            firebase.auth().onAuthStateChanged((user) => {
+                const session = sessionStorage.getItem('epr_session');
+                if (!user && !session) {
+                    window.location.href = 'index.html';
+                } else {
+                    document.getElementById('loading-screen').style.display = 'none';
+                    document.getElementById('main-container').style.display = 'block';
+                    checkRole();
+                    loadData();
+                    loadKnownItemsFromOrders();
+                }
+            });
+        } else {
+            document.getElementById('loading-screen').style.display = 'none';
+            document.getElementById('main-container').style.display = 'block';
+            checkRole();
+            loadData();
+            loadKnownItemsFromOrders();
+        }
+
+        function loadKnownItemsFromOrders() {
+            const uniqueItems = new Set();
+            
+            db.ref('bonpemesanan/data').limitToLast(200).once('value').then(snap => {
+                if(snap.exists()) {
+                    snap.forEach(child => {
+                        const doc = child.val();
+                        if(doc.items && Array.isArray(doc.items)) {
+                            doc.items.forEach(item => {
+                                if(item.nama) uniqueItems.add(item.nama.trim());
+                            });
+                        }
+                    });
+                }
+            });
+
+            db.ref('suratpesanan/data').limitToLast(200).once('value').then(snap => {
+                if(snap.exists()) {
+                    snap.forEach(child => {
+                        const doc = child.val();
+                        if(doc.items && Array.isArray(doc.items)) {
+                            doc.items.forEach(item => {
+                                if(item.keterangan) uniqueItems.add(item.keterangan.trim());
+                                if(item.nama) uniqueItems.add(item.nama.trim());
+                            });
+                        }
+                    });
+                }
+            }).then(() => {
+                knownItemsFromOrders = Array.from(uniqueItems);
+                updateDatalist();
+            });
+        }
+
+        function updateDatalist() {
+            const datalist = document.getElementById('datalistKnownItems');
+            if (!datalist) return;
+            datalist.innerHTML = '';
+            
+            knownItemsFromOrders.forEach(itemName => {
+                const option = document.createElement('option');
+                option.value = itemName;
+                datalist.appendChild(option);
+            });
+            
+            Object.values(dataStok).forEach(item => {
+                const option = document.createElement('option');
+                option.value = item.nama;
+                datalist.appendChild(option);
+            });
+        }
+
+        function loadData() {
+            db.ref('stok/barang').on('value', snap => {
+                dataStok = snap.val() || {};
+                renderStok();
+                updateDropdowns();
+                calculateStats();
+                updateDatalist();
+            });
+
+            db.ref('stok/riwayat_beli').limitToLast(20).on('value', snap => {
+                riwayatBeliData = snap.val() || {};
+                renderRiwayatBeli();
+            });
+
+            db.ref('stok/riwayat_jual').limitToLast(20).on('value', snap => {
+                riwayatJualData = snap.val() || {};
+                renderRiwayatJual();
+            });
+
+            db.ref('stok/peminjaman').on('value', snap => {
+                const val = snap.val();
+                dataPinjam = val ? Object.keys(val).map(k => ({id:k, ...val[k]})) : [];
+                renderPinjam();
+            });
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('tab-'+tabName).classList.add('active');
+        }
+
+        function renderStok() {
+            const tbody = document.getElementById('tableStok');
+            const search = document.getElementById('searchStok').value.toLowerCase();
+            tbody.innerHTML = '';
+            let totalQty = 0;
+            let totalVal = 0;
+
+            Object.keys(dataStok).forEach(key => {
+                const item = dataStok[key];
+                if(item.nama.toLowerCase().includes(search)) {
+                    const nilaiAset = item.qty * item.hargaBeli;
+                    totalQty += parseInt(item.qty);
+                    totalVal += nilaiAset;
+                    
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>${key}</td>
+                            <td><strong>${item.nama}</strong></td>
+                            <td style="font-weight:bold; color:${item.qty < 5 ? 'red' : 'green'}">${item.qty}</td>
+                            <td>Rp ${parseInt(item.hargaBeli).toLocaleString()}</td>
+                            <td>Rp ${parseInt(item.hargaJual||0).toLocaleString()}</td>
+                            <td>Rp ${nilaiAset.toLocaleString()}</td>
+                        </tr>
+                    `;
+                }
+            });
+            document.getElementById('totalItem').textContent = Object.keys(dataStok).length;
+            document.getElementById('totalQty').textContent = totalQty;
+            document.getElementById('totalValue').textContent = 'Rp ' + totalVal.toLocaleString();
+        }
+
+        function calculateStats() { renderStok(); } 
+
+        function updateDropdowns() {
+            const opts = Object.keys(dataStok).map(k => 
+                `<option value="${k}" data-nama="${dataStok[k].nama}" data-harga="${dataStok[k].hargaJual}" data-stok="${dataStok[k].qty}">${dataStok[k].nama} (Stok: ${dataStok[k].qty})</option>`
+            ).join('');
+
+            const staticOptions = `<option value="">-- Pilih dari Daftar --</option><option value="MANUAL_MODE">✨ Ketik Manual / Barang Baru</option>`;
+            
+            document.getElementById('jualBarangSelect').innerHTML = staticOptions + opts;
+            document.getElementById('pinjamBarangSelect').innerHTML = staticOptions + opts;
+        }
+
+        function cekBarangManual(inputElementId, statusElementId) {
+            const namaKetik = document.getElementById(inputElementId).value.trim().toLowerCase();
+            const statusEl = document.getElementById(statusElementId);
+            
+            if(namaKetik.length < 3) {
+                statusEl.style.display = 'none';
+                statusEl.removeAttribute('data-kode');
+                return;
+            }
+
+            const foundKey = Object.keys(dataStok).find(key => 
+                dataStok[key].nama.trim().toLowerCase() === namaKetik
+            );
+
+            statusEl.style.display = 'block';
+
+            if (foundKey) {
+                const item = dataStok[foundKey];
+                statusEl.className = 'status-deteksi found';
+                statusEl.innerHTML = `✅ Terdeteksi: <strong>${item.nama}</strong> | Stok: <span style="font-weight:bold;">${item.qty}</span> pcs`;
+                statusEl.setAttribute('data-kode', foundKey);
+                statusEl.setAttribute('data-stok', item.qty);
+                
+                if(inputElementId === 'jualNamaManual') {
+                    document.getElementById('jualHargaManual').value = item.hargaJual;
+                }
+            } else {
+                statusEl.className = 'status-deteksi not-found';
+                statusEl.innerHTML = '⚠️ Barang baru/tidak terdaftar. Stok tidak akan dikurangi.';
+                statusEl.removeAttribute('data-kode');
+            }
+        }
+
+        function handleJualSelectChange() {
+            const val = document.getElementById('jualBarangSelect').value;
+            const manualArea = document.getElementById('jualManualArea');
+            const stokInfo = document.getElementById('jualStokInfo');
+            const hargaOtomatis = document.getElementById('jualHargaOtomatisGroup');
+
+            if (val === 'MANUAL_MODE') {
+                manualArea.classList.add('active');
+                stokInfo.style.display = 'none';
+                hargaOtomatis.style.display = 'none';
+                document.getElementById('jualHarga').value = '';
+                document.getElementById('jualManualStatus').style.display = 'none';
+                document.getElementById('jualManualStatus').removeAttribute('data-kode');
+            } else {
+                manualArea.classList.remove('active');
+                if(val) {
+                    stokInfo.style.display = 'block';
+                    hargaOtomatis.style.display = 'block';
+                    updateHargaJual(); 
+                } else {
+                    stokInfo.style.display = 'none';
+                    hargaOtomatis.style.display = 'none';
+                }
+            }
+        }
+
+        function handlePinjamSelectChange() {
+            const val = document.getElementById('pinjamBarangSelect').value;
+            const manualArea = document.getElementById('pinjamManualArea');
+
+            if (val === 'MANUAL_MODE') {
+                manualArea.classList.add('active');
+                document.getElementById('pinjamManualStatus').style.display = 'none';
+                document.getElementById('pinjamManualStatus').removeAttribute('data-kode');
+            } else {
+                manualArea.classList.remove('active');
+            }
+        }
+
+        function updateHargaJual() {
+            const sel = document.getElementById('jualBarangSelect');
+            const opt = sel.options[sel.selectedIndex];
+            if(opt.value && opt.value !== 'MANUAL_MODE') {
+                document.getElementById('stokTersedia').textContent = opt.getAttribute('data-stok');
+                document.getElementById('jualHarga').value = opt.getAttribute('data-harga');
+            }
+        }
+
+        // ✅ SIMPAN PEMBELIAN (HANYA ADMIN BARANG)
+        function simpanPembelian() {
+            if (!requireAdminBarang()) return;
+            if(!db) return alert("Database tidak terhubung!");
+            const nama = document.getElementById('beliNama').value.trim();
+            const jml = parseInt(document.getElementById('beliJumlah').value);
+            const hargaBaru = parseInt(document.getElementById('beliHarga').value);
+            const ket = document.getElementById('beliKet').value;
+
+            if(!nama || !jml || !hargaBaru) return alert('Lengkapi data!');
+
+            let kode = Object.keys(dataStok).find(k => dataStok[k].nama.trim().toLowerCase() === nama.toLowerCase());
+            
+            const updates = {};
+            let finalHargaBeli = hargaBaru;
+            let finalHargaJual = 0;
+
+            if (kode) {
+                const oldQty = parseInt(dataStok[kode].qty);
+                const oldHargaBeli = parseInt(dataStok[kode].hargaBeli);
+                const oldHargaJual = parseInt(dataStok[kode].hargaJual || 0);
+
+                const totalNilaiLama = oldQty * oldHargaBeli;
+                const totalNilaiBaru = jml * hargaBaru;
+                const newQty = oldQty + jml;
+                
+                finalHargaBeli = Math.round((totalNilaiLama + totalNilaiBaru) / newQty);
+                finalHargaJual = oldHargaJual; 
+
+                updates[`stok/barang/${kode}`] = {
+                    nama: nama,
+                    qty: newQty,
+                    hargaBeli: finalHargaBeli,
+                    hargaJual: finalHargaJual
+                };
+
+            } else {
+                kode = 'BRG-' + Date.now().toString().slice(-6);
+                finalHargaJual = Math.round(hargaBaru * 1.3);
+
+                updates[`stok/barang/${kode}`] = {
+                    nama: nama,
+                    qty: jml,
+                    hargaBeli: hargaBaru,
+                    hargaJual: finalHargaJual
+                };
+            }
+
+            updates[`stok/riwayat_beli/${Date.now()}`] = {
+                tanggal: new Date().toISOString().split('T')[0],
+                nama: nama,
+                jumlah: jml,
+                hargaSatuan: hargaBaru,
+                total: jml * hargaBaru,
+                ket: ket
+            };
+
+            db.ref().update(updates).then(() => {
+                let msg = '✅ Pembelian berhasil!\n';
+                if (kode && dataStok[kode]) {
+                     msg += `Harga Beli dirata-ratakan menjadi: Rp ${finalHargaBeli.toLocaleString()}`;
+                }
+                alert(msg);
+                
+                document.getElementById('beliNama').value = '';
+                document.getElementById('beliJumlah').value = '';
+                document.getElementById('beliHarga').value = '';
+                document.getElementById('beliKet').value = '';
+            });
+        }
+
+        function renderRiwayatBeli() {
+            const tbody = document.getElementById('tableRiwayatBeli');
+            tbody.innerHTML = '';
+            if(Object.keys(riwayatBeliData).length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;">Belum ada riwayat pembelian</td></tr>';
+                return;
+            }
+            const sortedKeys = Object.keys(riwayatBeliData).sort((a,b) => b.localeCompare(a));
+            sortedKeys.forEach(key => {
+                const d = riwayatBeliData[key];
+                const total = parseInt(d.jumlah) * parseInt(d.hargaSatuan);
+                const aksiCell = isAdminBarang 
+                    ? `<td><button class="btn btn-blue btn-sm" onclick="openModalEdit('${key}')">✏️ Edit</button></td>`
+                    : '<td>-</td>';
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${d.tanggal}</td>
+                        <td>${d.nama}</td>
+                        <td>${d.jumlah}</td>
+                        <td>Rp ${parseInt(d.hargaSatuan).toLocaleString()}</td>
+                        <td>Rp ${total.toLocaleString()}</td>
+                        <td>${d.ket || '-'}</td>
+                        ${aksiCell}
+                    </tr>
+                `;
+            });
+        }
+
+        function openModalEdit(idKey) {
+            if (!requireAdminBarang()) return;
+            const data = riwayatBeliData[idKey];
+            if(!data) return;
+            document.getElementById('editBeliId').value = idKey;
+            document.getElementById('editBeliNama').value = data.nama;
+            document.getElementById('editBeliJumlah').value = data.jumlah;
+            document.getElementById('editBeliHarga').value = data.hargaSatuan;
+            document.getElementById('editBeliKet').value = data.ket || '';
+            document.getElementById('modalEditBeli').classList.add('active');
+        }
+
+        function closeModalEdit(modalId) {
+            document.getElementById(modalId).classList.remove('active');
+        }
+
+        function updatePembelian() {
+            if (!requireAdminBarang()) return;
+            const idKey = document.getElementById('editBeliId').value;
+            const newJml = parseInt(document.getElementById('editBeliJumlah').value);
+            const newHarga = parseInt(document.getElementById('editBeliHarga').value);
+            const newKet = document.getElementById('editBeliKet').value;
+            const namaBarang = document.getElementById('editBeliNama').value.trim();
+
+            if(!newJml || !newHarga) return alert('Jumlah dan Harga harus diisi!');
+
+            const oldData = riwayatBeliData[idKey];
+            const oldJml = parseInt(oldData.jumlah);
+            const oldHarga = parseInt(oldData.hargaSatuan);
+
+            const kodeBarang = Object.keys(dataStok).find(k => dataStok[k].nama.trim().toLowerCase() === namaBarang.toLowerCase());
+
+            if(!kodeBarang) {
+                alert('Error: Barang tidak ditemukan di stok utama.');
+                return;
+            }
+
+            const updates = {};
+            updates[`stok/riwayat_beli/${idKey}`] = { ...oldData, jumlah: newJml, hargaSatuan: newHarga, total: newJml * newHarga, ket: newKet };
+
+            const selisihJml = newJml - oldJml;
+            const currentStok = parseInt(dataStok[kodeBarang].qty);
+            updates[`stok/barang/${kodeBarang}/qty`] = currentStok + selisihJml;
+
+            const totalNilaiLamaSebelumTransaksi = (currentStok * parseInt(dataStok[kodeBarang].hargaBeli)) - (oldJml * oldHarga);
+            const totalNilaiBaruSetelahTransaksi = totalNilaiLamaSebelumTransaksi + (newJml * newHarga);
+            const qtyBaru = currentStok + selisihJml;
+            
+            let avgHargaBeli = 0;
+            if(qtyBaru > 0) avgHargaBeli = Math.round(totalNilaiBaruSetelahTransaksi / qtyBaru);
+            
+            updates[`stok/barang/${kodeBarang}/hargaBeli`] = avgHargaBeli;
+
+            db.ref().update(updates).then(() => {
+                alert('✅ Data pembelian dan stok berhasil diperbarui!');
+                closeModalEdit('modalEditBeli');
+            }).catch(e => alert('Error: ' + e.message));
+        }
+
+        // ✅ SIMPAN PENJUALAN (HANYA ADMIN BARANG)
+        function simpanPenjualan() {
+            if (!requireAdminBarang()) return;
+            if(!db) return alert("Database tidak terhubung!");
+            const mode = document.getElementById('jualBarangSelect').value;
+            const jml = parseInt(document.getElementById('jualJumlah').value);
+            const pembeli = document.getElementById('jualPembeli').value;
+            const ket = (mode === 'MANUAL_MODE') ? document.getElementById('jualKetManual').value : '';
+            
+            let namaBarang = '';
+            let harga = 0;
+            let kodeBarang = null; 
+
+            if (!jml) return alert('Isi jumlah keluar!');
+
+            if (mode === 'MANUAL_MODE') {
+                namaBarang = document.getElementById('jualNamaManual').value.trim();
+                const statusEl = document.getElementById('jualManualStatus');
+                
+                if (statusEl.getAttribute('data-kode')) {
+                    kodeBarang = statusEl.getAttribute('data-kode');
+                    const stokTerdeteksi = parseInt(statusEl.getAttribute('data-stok'));
+                    if(jml > stokTerdeteksi) return alert(`Stok "${namaBarang}" tidak cukup! Tersedia: ${stokTerdeteksi}`);
+                    harga = parseInt(dataStok[kodeBarang].hargaJual); 
+                } else {
+                    harga = parseInt(document.getElementById('jualHargaManual').value);
+                    if(!namaBarang || !harga) return alert('Isi nama barang dan harga!');
+                }
+            } else {
+                kodeBarang = mode;
+                if(!kodeBarang) return alert('Pilih barang!');
+                const stokSekarang = parseInt(dataStok[kodeBarang].qty);
+                if(jml > stokSekarang) return alert(`Stok tidak cukup! Sisa: ${stokSekarang}`);
+                namaBarang = dataStok[kodeBarang].nama;
+                harga = parseInt(document.getElementById('jualHarga').value);
+            }
+
+            const updates = {};
+            if(kodeBarang) {
+                updates[`stok/barang/${kodeBarang}/qty`] = parseInt(dataStok[kodeBarang].qty) - jml;
+            }
+
+            updates[`stok/riwayat_jual/${Date.now()}`] = {
+                tanggal: new Date().toISOString().split('T')[0],
+                kodeBarang: kodeBarang || 'MANUAL_BARU',
+                nama: namaBarang,
+                pembeli: pembeli,
+                jumlah: jml,
+                total: jml * harga,
+                ket: ket
+            };
+
+            db.ref().update(updates).then(() => {
+                alert('✅ Penjualan berhasil!');
+                document.getElementById('jualBarangSelect').value = "";
+                handleJualSelectChange(); 
+                document.getElementById('jualNamaManual').value = '';
+                document.getElementById('jualManualStatus').style.display = 'none';
+                document.getElementById('jualManualStatus').removeAttribute('data-kode');
+                document.getElementById('jualHargaManual').value = '';
+                document.getElementById('jualKetManual').value = '';
+                document.getElementById('jualJumlah').value = '';
+                document.getElementById('jualPembeli').value = '';
+            });
+        }
+
+        function renderRiwayatJual() {
+            const tbody = document.getElementById('tableRiwayatJual');
+            tbody.innerHTML = '';
+            if(Object.keys(riwayatJualData).length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;">Belum ada riwayat penjualan</td></tr>';
+                return;
+            }
+            const sortedKeys = Object.keys(riwayatJualData).sort((a,b) => b.localeCompare(a));
+            sortedKeys.forEach(key => {
+                const d = riwayatJualData[key];
+                const aksiCell = isAdminBarang 
+                    ? `<td><button class="btn btn-blue btn-sm" onclick="openModalEditJual('${key}')">✏️ Edit</button></td>`
+                    : '<td>-</td>';
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${d.tanggal}</td>
+                        <td>${d.nama}</td>
+                        <td>${d.pembeli || '-'}</td>
+                        <td>${d.jumlah}</td>
+                        <td>Rp ${parseInt(d.total).toLocaleString()}</td>
+                        <td>${d.ket || '-'}</td>
+                        ${aksiCell}
+                    </tr>
+                `;
+            });
+        }
+
+        function openModalEditJual(idKey) {
+            if (!requireAdminBarang()) return;
+            const data = riwayatJualData[idKey];
+            if(!data) return;
+            document.getElementById('editJualId').value = idKey;
+            document.getElementById('editJualKodeBarang').value = data.kodeBarang || '';
+            document.getElementById('editJualNama').value = data.nama;
+            document.getElementById('editJualJumlah').value = data.jumlah;
+            document.getElementById('editJualPembeli').value = data.pembeli || '';
+            document.getElementById('editJualKet').value = data.ket || '';
+            document.getElementById('modalEditJual').classList.add('active');
+        }
+
+        function updatePenjualan() {
+            if (!requireAdminBarang()) return;
+            const idKey = document.getElementById('editJualId').value;
+            const newJml = parseInt(document.getElementById('editJualJumlah').value);
+            const newPembeli = document.getElementById('editJualPembeli').value;
+            const newKet = document.getElementById('editJualKet').value;
+            const kodeBarang = document.getElementById('editJualKodeBarang').value;
+            
+            if(!newJml) return alert('Jumlah harus diisi!');
+
+            const oldData = riwayatJualData[idKey];
+            const oldJml = parseInt(oldData.jumlah);
+            const hargaSatuan = Math.round(parseInt(oldData.total) / oldJml); 
+            const newTotal = newJml * hargaSatuan;
+
+            const updates = {};
+            updates[`stok/riwayat_jual/${idKey}`] = { ...oldData, jumlah: newJml, pembeli: newPembeli, ket: newKet, total: newTotal };
+
+            if(kodeBarang && kodeBarang !== 'MANUAL_BARU' && dataStok[kodeBarang]) {
+                const selisih = newJml - oldJml; 
+                const currentStok = parseInt(dataStok[kodeBarang].qty);
+                if(selisih > 0 && currentStok < selisih) {
+                    alert(`Stok tidak cukup untuk penambahan jumlah! Sisa stok: ${currentStok}`);
+                    return;
+                }
+                updates[`stok/barang/${kodeBarang}/qty`] = currentStok - selisih;
+            }
+
+            db.ref().update(updates).then(() => {
+                alert('✅ Data penjualan dan stok berhasil diperbarui!');
+                closeModalEdit('modalEditJual');
+            }).catch(e => alert('Error: ' + e.message));
+        }
+
+        // ✅ SIMPAN PEMINJAMAN (HANYA ADMIN BARANG)
+        function simpanPeminjaman() {
+            if (!requireAdminBarang()) return;
+            if(!db) return alert("Database tidak terhubung!");
+            const mode = document.getElementById('pinjamBarangSelect').value;
+            const jml = parseInt(document.getElementById('pinjamJumlah').value);
+            const orang = document.getElementById('pinjamOrang').value;
+            const tglMulai = document.getElementById('pinjamTglMulai').value;
+            const tglKembali = document.getElementById('pinjamTglKembali').value;
+
+            if(!jml || !orang) return alert('Lengkapi data!');
+
+            let namaBarang = '';
+            let kodeBarang = null;
+
+            if (mode === 'MANUAL_MODE') {
+                namaBarang = document.getElementById('pinjamNamaManual').value.trim();
+                const statusEl = document.getElementById('pinjamManualStatus');
+                if (statusEl.getAttribute('data-kode')) {
+                    kodeBarang = statusEl.getAttribute('data-kode');
+                    const stokTerdeteksi = parseInt(statusEl.getAttribute('data-stok'));
+                    if(jml > stokTerdeteksi) return alert(`Stok "${namaBarang}" tidak cukup! Tersedia: ${stokTerdeteksi}`);
+                } else {
+                    if(!namaBarang) return alert('Isi nama barang!');
+                }
+            } else {
+                kodeBarang = mode;
+                if(!kodeBarang) return alert('Pilih barang!');
+                const stokSekarang = parseInt(dataStok[kodeBarang].qty);
+                if(jml > stokSekarang) return alert(`Stok tidak cukup untuk dipinjam! Sisa: ${stokSekarang}`);
+                namaBarang = dataStok[kodeBarang].nama;
+            }
+
+            const updates = {};
+            if(kodeBarang) {
+                updates[`stok/barang/${kodeBarang}/qty`] = parseInt(dataStok[kodeBarang].qty) - jml;
+            }
+            
+            const pinjamId = 'PINJ-' + Date.now();
+            updates[`stok/peminjaman/${pinjamId}`] = {
+                kodeBarang: kodeBarang || 'MANUAL',
+                namaBarang: namaBarang,
+                peminjam: orang,
+                jumlah: jml,
+                tglPinjam: tglMulai,
+                tglKembali: tglKembali,
+                status: 'Dipinjam',
+                status_approval: 'pending',
+                created_by: currentUserRole || 'Admin',
+                created_at: new Date().toISOString()
+            };
+
+            db.ref().update(updates).then(() => {
+                alert('✅ Peminjaman tercatat! Menunggu approval Super Admin.');
+                document.getElementById('pinjamBarangSelect').value = "";
+                handlePinjamSelectChange();
+                document.getElementById('pinjamNamaManual').value = '';
+                document.getElementById('pinjamManualStatus').style.display = 'none';
+                document.getElementById('pinjamManualStatus').removeAttribute('data-kode');
+                document.getElementById('pinjamJumlah').value = '';
+                document.getElementById('pinjamOrang').value = '';
+            });
+        }
+
+        function renderPinjam() {
+            const tbody = document.getElementById('tablePinjam');
+            const keyword = document.getElementById('searchPinjam') ? document.getElementById('searchPinjam').value.toLowerCase() : '';
+            tbody.innerHTML = '';
+            
+            let filtered = dataPinjam.filter(p => p.status === 'Dipinjam');
+            if (keyword) {
+                filtered = filtered.filter(p => 
+                    (p.namaBarang || '').toLowerCase().includes(keyword) ||
+                    (p.peminjam || '').toLowerCase().includes(keyword) ||
+                    (p.kodeBarang || '').toLowerCase().includes(keyword)
+                );
+            }
+            
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#999;">Tidak ada peminjaman aktif</td></tr>';
+                return;
+            }
+            
+            const isSuperAdmin = currentUserRole === 'Super Admin';
+            
+            filtered.forEach(p => {
+                const isManual = !p.kodeBarang || p.kodeBarang === 'MANUAL' || p.kodeBarang === 'MANUAL_BARU';
+                const stokLabel = isManual 
+                    ? '<span style="background:#fff3cd; color:#856404; padding:2px 6px; border-radius:3px; font-size:10px;">⚠️ Non-Stok</span>' 
+                    : '<span style="background:#d4edda; color:#155724; padding:2px 6px; border-radius:3px; font-size:10px;">✅ Dari Stok</span>';
+                
+                const btnKembali = !isManual
+                    ? `<button class="btn btn-green btn-sm admin-only" onclick="kembalikanBarang('${p.id}', '${p.kodeBarang}', ${p.jumlah})">✅ Kembali</button>` 
+                    : '<small style="color:#999;">(Kembalikan manual)</small>';
+                
+                const isApproved = p.status_approval === 'approved';
+                const btnEdit = isApproved 
+                    ? '<span style="color:#999; font-size:10px;">🔒 Terkunci</span>'
+                    : `<button class="btn btn-blue btn-sm admin-only" onclick="openModalEditPinjam('${p.id}')">✏️ Edit</button>`;
+                
+                let badgeApproval = '';
+                if (p.status_approval === 'approved') {
+                    badgeApproval = '<br><span style="background:#28a745; color:white; padding:2px 6px; border-radius:3px; font-size:10px;">✅ Approved</span>';
+                } else if (p.status_approval === 'rejected') {
+                    badgeApproval = '<br><span style="background:#dc3545; color:white; padding:2px 6px; border-radius:3px; font-size:10px;">❌ Ditolak</span>';
+                } else {
+                    badgeApproval = '<br><span style="background:#ffc107; color:#000; padding:2px 6px; border-radius:3px; font-size:10px;">⏳ Menunggu</span>';
+                }
+                
+                let btnApprove = '';
+                if (isSuperAdmin && p.status_approval !== 'approved' && p.status_approval !== 'rejected') {
+                    btnApprove = `
+                        <button class="btn btn-green btn-sm" onclick="approvePinjam('${p.id}', true)" title="Approve">✅</button>
+                        <button class="btn btn-red btn-sm" onclick="approvePinjam('${p.id}', false)" title="Tolak">❌</button>
+                    `;
+                } else if (p.status_approval === 'approved') {
+                    btnApprove = '<span style="color:#28a745; font-size:10px;">✓ Disetujui</span>';
+                } else if (p.status_approval === 'rejected') {
+                    btnApprove = '<span style="color:#dc3545; font-size:10px;">✗ Ditolak</span>';
+                } else {
+                    btnApprove = '<span style="color:#999; font-size:10px;">Menunggu</span>';
+                }
+                
+                const aksiCell = isAdminBarang
+                    ? `<td>${btnApprove} ${btnEdit} ${btnKembali}</td>`
+                    : '<td>-</td>';
+                
+                tbody.innerHTML += `
+                    <tr>
+                        <td>${p.namaBarang}</td>
+                        <td>${p.peminjam}</td>
+                        <td>${p.jumlah}</td>
+                        <td>${p.tglPinjam}</td>
+                        <td>${p.tglKembali || '-'}</td>
+                        <td>
+                            <span style="background:#ff9800; color:white; padding:2px 8px; border-radius:4px; font-size:11px;">Dipinjam</span>
+                            ${badgeApproval}
+                        </td>
+                        <td>${stokLabel}</td>
+                        ${aksiCell}
+                    </tr>
+                `;
+            });
+        }
+
+        function approvePinjam(pinjamId, isApproved) {
+            if (!requireAdminBarang()) return;
+            if (!confirm(isApproved ? '✅ Approve peminjaman ini?' : '❌ Tolak peminjaman ini?')) return;
+            
+            const status = isApproved ? 'approved' : 'rejected';
+            const updates = {
+                [`stok/peminjaman/${pinjamId}/status_approval`]: status,
+                [`stok/peminjaman/${pinjamId}/approved_by`]: currentUserRole || 'Super Admin',
+                [`stok/peminjaman/${pinjamId}/approved_at`]: new Date().toISOString()
+            };
+            
+            db.ref().update(updates).then(() => {
+                alert(isApproved ? '✅ Peminjaman berhasil di-approve!' : '❌ Peminjaman ditolak!');
+            }).catch(e => alert('Error: ' + e.message));
+        }
+
+        function openModalEditPinjam(pinjamId) {
+            if (!requireAdminBarang()) return;
+            const data = dataPinjam.find(p => p.id === pinjamId);
+            if(!data) return;
+            
+            if (data.status_approval === 'approved') {
+                alert('🔒 Peminjaman ini sudah di-approve oleh Super Admin. Tidak bisa diedit lagi!');
+                return;
+            }
+            
+            document.getElementById('editPinjamId').value = pinjamId;
+            document.getElementById('editPinjamNama').value = data.namaBarang;
+            document.getElementById('editPinjamJumlah').value = data.jumlah;
+            document.getElementById('editPinjamOrang').value = data.peminjam;
+            document.getElementById('editPinjamTglKembali').value = data.tglKembali || '';
+            document.getElementById('modalEditPinjam').classList.add('active');
+        }
+
+        function updatePeminjaman() {
+            if (!requireAdminBarang()) return;
+            const pinjamId = document.getElementById('editPinjamId').value;
+            const newJml = parseInt(document.getElementById('editPinjamJumlah').value);
+            const newOrang = document.getElementById('editPinjamOrang').value;
+            const newTglKembali = document.getElementById('editPinjamTglKembali').value;
+
+            if(!newJml || !newOrang) return alert('Data harus lengkap!');
+
+            const updates = {};
+            updates[`stok/peminjaman/${pinjamId}/jumlah`] = newJml;
+            updates[`stok/peminjaman/${pinjamId}/peminjam`] = newOrang;
+            updates[`stok/peminjaman/${pinjamId}/tglKembali`] = newTglKembali;
+
+            db.ref().update(updates).then(() => {
+                alert('✅ Data peminjaman berhasil diperbarui!');
+                closeModalEdit('modalEditPinjam');
+            }).catch(e => alert('Error: ' + e.message));
+        }
+
+        function kembalikanBarang(pinjamId, kodeBarang, jml) {
+            if (!requireAdminBarang()) return;
+            if(!confirm('Proses pengembalian barang? Stok akan bertambah.')) return;
+            const updates = {};
+            const stokSekarang = parseInt(dataStok[kodeBarang].qty);
+            updates[`stok/barang/${kodeBarang}/qty`] = stokSekarang + jml;
+            updates[`stok/peminjaman/${pinjamId}/status`] = 'Kembali';
+            updates[`stok/peminjaman/${pinjamId}/tglRealisasi`] = new Date().toISOString().split('T')[0];
+            db.ref().update(updates).then(() => alert('✅ Barang berhasil dikembalikan!'));
+        }
+
+        function doLogout() {
+            if(confirm('Logout?')) firebase.auth().signOut().then(() => location.reload());
+        }
+    </script>
+</body>
+</html>

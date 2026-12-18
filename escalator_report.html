@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ESCALATOR / TRAVELATOR SERVICE REPORT</title>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  
+  <style>
+    * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
+    
+    body { 
+      margin: 0; 
+      padding: 0; 
+      background-color: #ffffff; 
+      font-size: 11px; 
+      width: 100%; 
+      overflow-x: hidden; 
+    }
+
+    .action-bar {
+      display: flex; gap: 8px; width: 100%; margin: 0 auto 8px auto; padding: 5px;
+    }
+    .btn {
+      flex: 1; padding: 10px; font-weight: bold; border: none; border-radius: 6px;
+      color: white; cursor: pointer; font-size: 13px; text-align: center; text-decoration: none; display: inline-block;
+    }
+    .btn-portal { background-color: #6c757d; }
+    .btn-save { background-color: #28a745; }
+    .btn-history { background-color: #17a2b8; }
+    .btn-print { background-color: #0056b3; }
+
+    .page-container {
+      width: 100% !important;
+      max-width: 100% !important;
+      min-height: 100vh;
+      padding: 4px 6px;
+      margin: 0;
+      background: white;
+      display: flex; 
+      flex-direction: column; 
+      justify-content: space-between;
+    }
+
+    @media print {
+      @page { size: A4 portrait; margin: 6mm; }
+      body { background: none; padding: 0; font-size: 9.5px; width: 100%; }
+      .page-container { width: 100% !important; height: auto !important; min-height: 285mm; padding: 0 !important; box-shadow: none; margin: 0; }
+      .no-print { display: none !important; }
+      input[type="text"], textarea { border: none !important; background: transparent !important; }
+      input::placeholder { color: transparent !important; }
+    }
+
+    .header-table, .form-header-table, .main-table, .sig-table { width: 100%; border-collapse: collapse; }
+    .header-title { font-weight: bold; font-size: 15px; }
+    .header-subtitle { font-size: 9px; color: #333; }
+    
+    .form-header-table td { padding: 2px 4px; font-size: 11px; }
+
+    .layout-split { display: flex; gap: 6px; margin-top: 3px; flex: 1; width: 100%; align-items: stretch; }
+    .layout-left { flex: 0 0 45%; width: 45%; display: flex; flex-direction: column; }
+    .layout-right { flex: 0 0 55%; width: 55%; display: flex; flex-direction: column; justify-content: space-between; }
+
+    .main-table { width: 100%; height: 100%; border-collapse: collapse; }
+    .main-table th, .main-table td { border: 1px solid #000; padding: 2.5px 3px; vertical-align: middle; font-size: 8px; }
+    .main-table th { background-color: #f2f2f2; text-align: center; font-weight: bold; }
+    .text-center { text-align: center; }
+
+    input[type="text"] { width: 100%; border: 1px solid #ccc; border-radius: 2px; padding: 2px; font-size: 10px; }
+
+    .diagram-box { border: 1px solid #ccc; padding: 3px; background: #fafafa; text-align: center; width: 100%; }
+    .notes-box { border: 1px solid #000; padding: 3px 5px; margin-top: 3px; flex: 1; display: flex; flex-direction: column; width: 100%; }
+    textarea { width: 100%; flex: 1; border: 1px solid #ccc; resize: none; font-size: 10px; padding: 4px; min-height: 55px; }
+
+    .sig-table { margin-top: 3px; font-size: 9px; width: 100%; }
+    .sig-table td { border: 1px solid #000; text-align: center; width: 33.3%; padding: 3px 2px; vertical-align: top; }
+    canvas { width: 100%; height: 42px; border: 1px dashed #ccc; touch-action: none; background: #fff; position: relative; z-index: 10; }
+    .clear-btn { font-size: 8px; color: #d9534f; background: none; border: none; cursor: pointer; text-decoration: underline; margin-top: 2px; position: relative; z-index: 20; }
+
+    .modal {
+      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.6); z-index: 1000; padding: 20px; box-sizing: border-box;
+    }
+    .modal-content {
+      background: white; max-width: 600px; margin: 3% auto; padding: 15px;
+      border-radius: 8px; max-height: 90vh; overflow-y: auto; font-size: 12px;
+    }
+
+    /* Styling Riwayat Per Bulan */
+    .filter-container { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; padding: 10px; background: #f8f9fa; border-radius: 6px; border: 1px solid #dee2e6; }
+    .filter-container label { font-weight: bold; font-size: 12px; margin-right: 4px; color: #495057; }
+    .filter-container select { padding: 6px 10px; border: 1px solid #ced4da; border-radius: 4px; font-size: 12px; background: white; cursor: pointer; }
+    .btn-filter { padding: 6px 12px; background: #17a2b8; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; }
+    .btn-filter-reset { padding: 6px 12px; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; }
+    
+    .month-group-header { background: linear-gradient(135deg, #17a2b8, #138496); color: white; padding: 8px 12px; border-radius: 6px; margin: 12px 0 8px 0; font-weight: bold; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+    .month-group-header .count-badge { background: rgba(255,255,255,0.3); padding: 2px 8px; border-radius: 10px; font-size: 11px; }
+    
+    .history-item { border-left: 5px solid #17a2b8; padding: 10px; background: #fff; margin-bottom: 8px; border-radius: 4px; border: 1px solid #ddd; cursor: pointer; transition: 0.2s; }
+    .history-item:hover { background: #f8f9fa; transform: translateX(2px); }
+    .history-item.has-notes { border-left-color: #ffc107; background: #fffdf5; }
+    .history-item.has-notes:hover { background: #fff9e0; }
+    .note-badge { display: inline-block; background: #ffc107; color: #000; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: bold; margin-left: 6px; }
+    
+    .stats-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .stat-box { background: #f8f9fa; padding: 8px; border-radius: 6px; text-align: center; border: 1px solid #dee2e6; }
+    .stat-box .stat-value { font-size: 18px; font-weight: bold; color: #17a2b8; }
+    .stat-box .stat-label { font-size: 10px; color: #6c757d; text-transform: uppercase; }
+    .stat-box.has-notes-stat { background: #fffdf5; border-color: #ffc107; }
+    .stat-box.has-notes-stat .stat-value { color: #d39e00; }
+  </style>
+</head>
+<body>
+
+  <div class="action-bar no-print">
+    <a href="dashboard.html" class="btn btn-portal">🔙 KEMBALI </a> 
+    <button class="btn btn-save" id="btnSave">☁️ SIMPAN </button>
+    <button class="btn btn-history" id="btnHistory"> RIWAYAT</button>
+    <button class="btn btn-print" onclick="window.print()">️ CETAK</button>
+  </div>
+
+  <div class="page-container">
+    
+    <!-- KOP SURAT DENGAN LOGO -->
+    <table class="header-table">
+      <tr>
+        <td style="width: 10%; text-align: center;">
+          <div style="width: 70px; height: 70px; margin: 0 auto;">
+            <img src="logo-epr.png" alt="EPR Logo" style="width: 100%; height: 100%; object-fit: contain;">
+          </div>
+        </td>
+        <td style="width: 75%;">
+          <div class="header-title">PT. EKAPERKASA REKABUANA</div>
+          <div class="header-subtitle">Jln. Kapten Muslim, Komp. Millenium Plaza Ruko Blok B No. 5-6 Medan</div>
+          <div class="header-subtitle">Tlp. (061) 845 9292 (Hunting), Fax. (061) 845 9293</div>
+        </td>
+        <td style="width: 15%; text-align: right; vertical-align: middle;">
+          <div style="display: inline-block; border: 2px solid #000; border-radius: 4px; padding: 3px 6px; text-align: center; background: #fff; width: 110px;">
+            <div style="font-weight: bold; font-size: 8.5px; margin-bottom: 2px; letter-spacing: 0.5px;">NO. LAPORAN</div>
+            <div style="font-size: 11px; font-weight: bold; color: #d9534f; border-top: 1px solid #000; padding-top: 2px;">
+              Nº <span style="border-left: 1px solid #d9534f; margin: 0 4px;"></span> 
+              <input type="text" id="no_dokumen" value="00001" style="border: none; width: 60px; font-weight: bold; color: #d9534f; font-size: 11px; text-align: center; background: transparent; outline: none;" />
+            </div>
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <div style="text-align: center; font-weight: bold; font-size: 11.5px; margin: 3px 0 2px 0; text-decoration: underline;">
+      ESCALATOR / TRAVELATOR SERVICE REPORT
+    </div>
+
+    <table class="form-header-table" style="margin-bottom: 3px;">
+      <tr>
+        <td style="width: 12%;">Project No</td>
+        <td style="width: 1%; text-align: center;">:</td>
+        <td style="width: 37%;"><input type="text" id="project_no"></td>
+        <td style="width: 12%;">Tanggal</td>
+        <td style="width: 1%; text-align: center;">:</td>
+        <td style="width: 37%;"><input type="text" id="tanggal"></td>
+      </tr>
+      <tr>
+        <td>Project Name</td>
+        <td style="text-align: center;">:</td>
+        <td><input type="text" id="project_name" oninput="handleFormInput()"></td>
+        <td>Start</td>
+        <td style="text-align: center;">:</td>
+        <td><input type="text" id="start_time" placeholder="08:00"></td>
+      </tr>
+      <tr>
+        <td>Spec/System</td>
+        <td style="text-align: center;">:</td>
+        <td><input type="text" id="spec_system"></td>
+        <td>Finish</td>
+        <td style="text-align: center;">:</td>
+        <td><input type="text" id="finish_time" placeholder="12:00"></td>
+      </tr>
+      <tr>
+        <td>Escalator No</td>
+        <td style="text-align: center;">:</td>
+        <td><input type="text" id="escalator_no"></td>
+        <td>Service ke</td>
+        <td style="text-align: center;">:</td>
+        <td><input type="text" id="service_ke"></td>
+      </tr>
+      <tr>
+        <td>Type Escalator</td>
+        <td style="text-align: center;">:</td>
+        <td><input type="text" id="type_escalator"></td>
+        <td>Status</td>
+        <td style="text-align: center;">:</td>
+        <td><input type="text" id="status_val"></td>
+      </tr>
+    </table>
+
+    <div class="layout-split">
+      <div class="layout-left">
+        <table class="main-table">
+          <thead>
+            <tr>
+              <th style="width: 6%;">No</th>
+              <th style="width: 44%;">Check Point</th>
+              <th style="width: 18%;">Kondisi</th>
+              <th style="width: 16%;">Periodik</th>
+              <th style="width: 16%;">Keterangan</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th colspan="5" style="text-align: left; background: #e0e0e0;">TOP & BOTTOM SIDE</th></tr>
+            <tr><td class="text-center">1</td><td>Running Condition</td><td><input type="text" id="k_1"></td><td class="text-center">2 Mingguan</td><td><input type="text" id="ket_1"></td></tr>
+            <tr><td class="text-center">2</td><td>Comb</td><td><input type="text" id="k_2"></td><td class="text-center">2 Mingguan</td><td><input type="text" id="ket_2"></td></tr>
+            <tr><td class="text-center">3</td><td>Emergency Stop & Key SW</td><td><input type="text" id="k_3"></td><td class="text-center">2 Mingguan</td><td><input type="text" id="ket_3"></td></tr>
+            <tr><td class="text-center">4</td><td>Hand Rail Guard & Switch</td><td><input type="text" id="k_4"></td><td class="text-center">2 Mingguan</td><td><input type="text" id="ket_4"></td></tr>
+
+            <tr><th colspan="5" style="text-align: left; background: #e0e0e0;">MIDDLE SIDE</th></tr>
+            <tr><td class="text-center">1</td><td>Step / Pallet</td><td><input type="text" id="k_5"></td><td class="text-center">2 Mingguan</td><td><input type="text" id="ket_5"></td></tr>
+            <tr><td class="text-center">2</td><td>Roller Step</td><td><input type="text" id="k_6"></td><td class="text-center">2 Mingguan</td><td><input type="text" id="ket_6"></td></tr>
+            <tr><td class="text-center">3</td><td>Demarcation</td><td><input type="text" id="k_7"></td><td class="text-center">2 Mingguan</td><td><input type="text" id="ket_7"></td></tr>
+            <tr><td class="text-center" rowspan="6">4</td><td colspan="4">Hand Rail Driving Equipment :</td></tr>
+            <tr><td>a) Drive Roller</td><td><input type="text" id="k_8"></td><td class="text-center">1 Bulan</td><td><input type="text" id="ket_8"></td></tr>
+            <tr><td>b) Pressure Roller</td><td><input type="text" id="k_9"></td><td class="text-center">1 Bulan</td><td><input type="text" id="ket_9"></td></tr>
+            <tr><td>c) Drive Wheel</td><td><input type="text" id="k_10"></td><td class="text-center">3, 6, 9, 12</td><td><input type="text" id="ket_10"></td></tr>
+            <tr><td>d) Guide Roller</td><td><input type="text" id="k_11"></td><td class="text-center">3, 6, 9, 12</td><td><input type="text" id="ket_11"></td></tr>
+            <tr><td>e) Chain Drive R/L</td><td><input type="text" id="k_12"></td><td class="text-center">6, 12</td><td><input type="text" id="ket_12"></td></tr>
+            <tr><td class="text-center">f)</td><td>Chain Sprocket R/L</td><td><input type="text" id="k_13"></td><td class="text-center">6, 12</td><td><input type="text" id="ket_13"></td></tr>
+            <tr><td class="text-center">5</td><td>Hand Rail</td><td><input type="text" id="k_14"></td><td class="text-center">2 Mingguan</td><td><input type="text" id="ket_14"></td></tr>
+            <tr><td class="text-center">6</td><td>Skirt Guard & Switch</td><td><input type="text" id="k_15"></td><td class="text-center">2 Mingguan</td><td><input type="text" id="ket_15"></td></tr>
+            <tr><td class="text-center" rowspan="3">7</td><td colspan="4">Step Chain :</td></tr>
+            <tr><td>a) Plate Chain</td><td><input type="text" id="k_16"></td><td class="text-center">6, 12</td><td><input type="text" id="ket_16"></td></tr>
+            <tr><td>b) Roller Axle</td><td><input type="text" id="k_17"></td><td class="text-center">3, 6, 9, 12</td><td><input type="text" id="ket_17"></td></tr>
+            <tr><td class="text-center">8</td><td>Sprocket Gear & Pillow Block</td><td><input type="text" id="k_18"></td><td class="text-center">6, 12</td><td><input type="text" id="ket_18"></td></tr>
+
+            <tr><th colspan="5" style="text-align: left; background: #e0e0e0;">MACHINE ROOM</th></tr>
+            <tr><td class="text-center">1</td><td>Machine Room Condition</td><td><input type="text" id="k_19"></td><td class="text-center">2 Mingguan</td><td><input type="text" id="ket_19"></td></tr>
+            <tr><td class="text-center" rowspan="4">2</td><td colspan="4">Traksi Mesin Escalator :</td></tr>
+            <tr><td>a) Kondisi Traksi Mesin</td><td><input type="text" id="k_20"></td><td class="text-center">2 Mingguan</td><td><input type="text" id="ket_20"></td></tr>
+            <tr><td>b) Oil Seal</td><td><input type="text" id="k_21"></td><td class="text-center">2 Mingguan</td><td><input type="text" id="ket_21"></td></tr>
+            <tr><td>c) Operational</td><td><input type="text" id="k_22"></td><td class="text-center">2 Mingguan</td><td><input type="text" id="ket_22"></td></tr>
+            <tr><td class="text-center">3</td><td>Magnetic Brake</td><td><input type="text" id="k_23"></td><td class="text-center">3, 6, 9, 12</td><td><input type="text" id="ket_23"></td></tr>
+            <tr><td class="text-center">4</td><td>Driving Chain & Follower</td><td><input type="text" id="k_24"></td><td class="text-center">6, 12</td><td><input type="text" id="ket_24"></td></tr>
+            <tr><td class="text-center">5</td><td>Control Panel</td><td><input type="text" id="k_25"></td><td class="text-center">3, 6, 9, 12</td><td><input type="text" id="ket_25"></td></tr>
+
+            <tr><th colspan="5" style="text-align: left; background: #e0e0e0;">OPTIONAL</th></tr>
+            <tr><td class="text-center">1</td><td>Automatic Start Stop</td><td><input type="text" id="k_26"></td><td class="text-center">2 Mingguan</td><td><input type="text" id="ket_26"></td></tr>
+            <tr><td class="text-center">2</td><td>Econo Drive System</td><td><input type="text" id="k_27"></td><td class="text-center">2 Mingguan</td><td><input type="text" id="ket_27"></td></tr>
+            <tr><td class="text-center">3</td><td>Hand Rail Lighting</td><td><input type="text" id="k_28"></td><td class="text-center">2 Mingguan</td><td><input type="text" id="ket_28"></td></tr>
+            <tr><td class="text-center">4</td><td>Monitoring System</td><td><input type="text" id="k_29"></td><td class="text-center">2 Mingguan</td><td><input type="text" id="ket_29"></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="layout-right">
+        <div class="diagram-box">
+          <svg viewBox="0 0 400 205" width="100%" height="100%">
+            <path d="M 30,45 L 150,45 L 270,145 L 370,145 L 370,180 L 250,180 L 130,80 L 30,80 Z" fill="#e9ecef" stroke="#333" stroke-width="2"/>
+            <path d="M 50,35 L 145,35 L 265,135 L 350,135" fill="none" stroke="#0056b3" stroke-width="4"/>
+            <line x1="50" y1="62" x2="140" y2="62" stroke="#666" stroke-width="1.5" stroke-dasharray="3,3"/>
+            <line x1="140" y1="62" x2="260" y2="162" stroke="#666" stroke-width="1.5" stroke-dasharray="3,3"/>
+            <circle cx="50" cy="57" r="11" fill="none" stroke="#333" stroke-width="2"/>
+            <circle cx="350" cy="157" r="11" fill="none" stroke="#333" stroke-width="2"/>
+            <path d="M 140,62 L 155,62 L 155,75 L 170,75 L 170,88 L 185,88 L 185,101 L 200,101 L 200,114 L 215,114 L 215,127 L 230,127 L 230,140" fill="none" stroke="#333" stroke-width="1.5"/>
+            <text x="40" y="25" font-size="9" fill="#000" font-weight="bold">Driving Chain</text>
+            <text x="280" y="120" font-size="9" fill="#000" font-weight="bold">Handrail</text>
+            <text x="175" y="160" font-size="9" fill="#000" font-weight="bold">Step Chain</text>
+            <text x="310" y="195" font-size="9" fill="#000" font-weight="bold">Floor Plate</text>
+          </svg>
+        </div>
+
+        <div class="notes-box">
+          <strong style="font-size: 10px;">Catatan :</strong>
+          <textarea id="catatan_utama" placeholder="Tuliskan catatan teknis atau komponen yang perlu perbaikan/penggantian di sini..."></textarea>
+        </div>
+
+        <table class="sig-table">
+          <tr>
+            <td>
+              Teknisi,<br>
+              <canvas id="canvas1"></canvas>
+              <button type="button" class="clear-btn no-print" onclick="clearCanvas('canvas1')">Hapus TTD</button><br>
+              ( <input type="text" id="nama_teknisi" style="width: 75%; text-align: center;" placeholder="Nama Jelas"> )<br>
+              <span style="font-size: 8px;">Tanggal: <input type="text" id="tgl_teknisi" style="width:50px;"></span>
+            </td>
+            <td>
+              Supervisor,<br>
+              <canvas id="canvas2"></canvas>
+              <button type="button" class="clear-btn no-print" onclick="clearCanvas('canvas2')">Hapus TTD</button><br>
+              ( <input type="text" id="nama_supervisor" style="width: 75%; text-align: center;" placeholder="Nama Jelas"> )<br>
+              <span style="font-size: 8px;">Tanggal: <input type="text" id="tgl_supervisor" style="width:50px;"></span>
+            </td>
+            <td>
+              Customer,<br>
+              <canvas id="canvas3"></canvas>
+              <button type="button" class="clear-btn no-print" onclick="clearCanvas('canvas3')">Hapus TTD</button><br>
+              ( <input type="text" id="nama_customer" style="width: 75%; text-align: center;" placeholder="Nama Jelas"> )<br>
+              <span style="font-size: 8px;">Tanggal: <input type="text" id="tgl_customer" style="width:50px;"></span>
+            </td>
+          </tr>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- MODAL RIWAYAT -->
+  <div id="modalRiwayat" class="modal no-print">
+    <div class="modal-content">
+      <h3 style="margin-top:0;">📜 Riwayat Escalator Report</h3>
+      
+      <div class="filter-container">
+        <label> Bulan:</label>
+        <select id="filterBulan">
+          <option value="all">Semua Bulan</option>
+          <option value="0">Januari</option><option value="1">Februari</option><option value="2">Maret</option>
+          <option value="3">April</option><option value="4">Mei</option><option value="5">Juni</option>
+          <option value="6">Juli</option><option value="7">Agustus</option><option value="8">September</option>
+          <option value="9">Oktober</option><option value="10">November</option><option value="11">Desember</option>
+        </select>
+        <label>Tahun:</label>
+        <select id="filterTahun"></select>
+        <button class="btn-filter" onclick="applyFilter()">🔍 Filter</button>
+        <button class="btn-filter-reset" onclick="resetFilter()">↺ Reset</button>
+      </div>
+      
+      <div id="statsSummary" class="stats-summary" style="display:none;">
+        <div class="stat-box"><div class="stat-value" id="statTotalLaporan">0</div><div class="stat-label">Total Laporan</div></div>
+        <div class="stat-box has-notes-stat"><div class="stat-value" id="statDenganCatatan">0</div><div class="stat-label">📝 Ada Catatan</div></div>
+        <div class="stat-box"><div class="stat-value" id="statBulanDitampilkan">-</div><div class="stat-label">Periode</div></div>
+      </div>
+      
+      <div style="margin-bottom: 10px; padding: 8px; background: #fff3cd; border-left: 3px solid #ffc107; border-radius: 4px; font-size: 11px;">
+        <strong>ℹ️ Keterangan:</strong> Item dengan border <span style="color: #ffc107;">■</span> <strong>kuning</strong> memiliki catatan/perbaikan.
+      </div>
+      <div id="historyList">Memuat data...</div>
+      <button onclick="closeModal()" style="width:100%; margin-top:15px; padding:10px; background:#dc3545; color:white; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">Tutup</button>
+    </div>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyA5BtvR1HQOgi4ZttTNflF8BRfxxL0klB0",
+      authDomain: "sistem-piutang-epr-52934.firebaseapp.com",
+      databaseURL: "https://sistem-piutang-epr-52934-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "sistem-piutang-epr-52934",
+      storageBucket: "sistem-piutang-epr-52934.firebasestorage.app",
+      messagingSenderId: "1087925532487",
+      appId: "1:1087925532487:web:a2f89cc91b17a9596a7e62"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
+    const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    let nomorSudahDiGenerate = false;
+    let nomorManualDiedit = false;
+    let allReportsData = {};
+
+    function handleFormInput() {
+      const projectName = document.getElementById('project_name').value.trim();
+      const noDokInput = document.getElementById('no_dokumen');
+      if (projectName && !nomorSudahDiGenerate && !nomorManualDiedit && !noDokInput.value) {
+        generateNomorOtomatis();
+        nomorSudahDiGenerate = true;
+      }
+    }
+
+    async function generateNomorOtomatis() {
+      const noDokInput = document.getElementById('no_dokumen');
+      try {
+        const counterRef = database.ref('counters/escalator_travelator_report_no');
+        const snapshot = await counterRef.once('value');
+        const currentVal = snapshot.val() || 0;
+        noDokInput.value = String(currentVal + 1).padStart(5, '0');
+      } catch (err) {
+        let localLast = parseInt(localStorage.getItem('lastEscTrav_Number') || '0', 10);
+        noDokInput.value = String(localLast + 1).padStart(5, '0');
+      }
+    }
+
+    document.getElementById('no_dokumen').addEventListener('input', function() {
+      if (this.value.trim() !== '' && this.value !== '00001') {
+        nomorManualDiedit = true;
+      }
+    });
+
+    function checkAccess() {
+      const session = sessionStorage.getItem('epr_session');
+      if (!session) { window.location.href = 'index.html'; return; }
+      try {
+        const user = JSON.parse(session);
+        const role = user.role || 'Member';
+        const allowedRoles = ['Admin Maintenance', 'Member'];
+        
+        if (!allowedRoles.includes(role)) {
+          document.getElementById('btnSave').style.display = 'none';
+          document.querySelectorAll('input, textarea').forEach(el => {
+            el.setAttribute('disabled', 'disabled');
+            el.style.backgroundColor = '#f9f9f9';
+            el.style.cursor = 'not-allowed';
+          });
+          document.querySelectorAll('.clear-btn').forEach(btn => btn.style.display = 'none');
+          const actionBar = document.querySelector('.action-bar');
+          if (actionBar) {
+            const banner = document.createElement('div');
+            banner.className = 'no-print';
+            banner.style.cssText = 'width:100%;background:#fff3cd;color:#856404;padding:8px;text-align:center;border-radius:6px;margin-bottom:8px;font-size:12px;font-weight:bold;border:1px solid #ffeeba;';
+            banner.innerHTML = '️ MODE LIHAT SAJA - Hubungi Admin Maintenance untuk input data';
+            actionBar.parentNode.insertBefore(banner, actionBar.nextSibling);
+          }
+        }
+      } catch (e) { console.error(e); window.location.href = 'index.html'; }
+    }
+
+    function setupCanvas(id) {
+      const canvas = document.getElementById(id);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let isDrawing = false;
+      canvas.width = canvas.parentElement.clientWidth - 12;
+      canvas.height = 42;
+
+      function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: clientX - rect.left, y: clientY - rect.top };
+      }
+
+      function startDraw(e) { isDrawing = true; draw(e); }
+      function stopDraw() { isDrawing = false; ctx.beginPath(); }
+      function draw(e) {
+        if (!isDrawing) return;
+        const pos = getPos(e);
+        ctx.lineWidth = 1.5;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#000';
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y);
+      }
+
+      canvas.addEventListener('touchstart', startDraw, {passive: false});
+      canvas.addEventListener('touchend', stopDraw);
+      canvas.addEventListener('touchmove', (e) => { e.preventDefault(); draw(e); }, {passive: false});
+      canvas.addEventListener('mousedown', startDraw);
+      canvas.addEventListener('mouseup', stopDraw);
+      canvas.addEventListener('mousemove', draw);
+    }
+
+    window.clearCanvas = function(id) {
+      const session = sessionStorage.getItem('epr_session');
+      if (session) {
+        try {
+          const user = JSON.parse(session);
+          if (user.role !== 'Admin Maintenance' && user.role !== 'Member') {
+            alert('Akses ditolak! Hanya Admin Maintenance dan Member yang bisa menghapus tanda tangan.');
+            return;
+          }
+        } catch(e) {}
+      }
+      const canvas = document.getElementById(id);
+      if (!canvas) return;
+      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+    };
+
+    function drawImageOnCanvas(canvasId, base64Str) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (base64Str) {
+        const img = new Image();
+        img.onload = function() { ctx.drawImage(img, 0, 0); };
+        img.src = base64Str;
+      }
+    }
+
+    document.getElementById('btnSave').addEventListener('click', async () => {
+      const session = sessionStorage.getItem('epr_session');
+      if (session) {
+        try {
+          const user = JSON.parse(session);
+          if (user.role !== 'Admin Maintenance' && user.role !== 'Member') {
+            alert('Akses ditolak! Hanya Admin Maintenance dan Member yang bisa menyimpan data.');
+            return;
+          }
+        } catch(e) {}
+      }
+
+      const projectName = document.getElementById('project_name').value.trim();
+      if (!projectName) { alert("Harap isi Project Name terlebih dahulu!"); return; }
+      if (!confirm('Yakin ingin menyimpan checklist ini ke cloud?')) return;
+
+      let finalNoDokumen = document.getElementById('no_dokumen').value.trim();
+      
+      if (!finalNoDokumen) {
+        const counterRef = database.ref('counters/escalator_travelator_report_no');
+        const snapshot = await counterRef.once('value');
+        const currentVal = snapshot.val() || 0;
+        finalNoDokumen = String(currentVal + 1).padStart(5, '0');
+      }
+      
+      const manualNum = parseInt(finalNoDokumen, 10);
+      if (!isNaN(manualNum)) {
+        try {
+          const counterRef = database.ref('counters/escalator_travelator_report_no');
+          await counterRef.set(manualNum);
+        } catch (err) {
+          localStorage.setItem('lastEscTrav_Number', manualNum.toString());
+        }
+      }
+
+      document.getElementById('no_dokumen').value = finalNoDokumen;
+
+      let checkpoints = {};
+      let adaCatatanAtauPerbaikan = false;
+      for (let i = 1; i <= 29; i++) {
+        const kVal = document.getElementById(`k_${i}`) ? document.getElementById(`k_${i}`).value.trim() : '';
+        const ketVal = document.getElementById(`ket_${i}`) ? document.getElementById(`ket_${i}`).value.trim() : '';
+        checkpoints[`item_${i}`] = { kondisi: kVal, keterangan: ketVal };
+        if ((kVal !== '' && kVal.toLowerCase() !== 'ok' && kVal.toLowerCase() !== 'baik' && kVal !== '✓') || ketVal !== '') {
+          adaCatatanAtauPerbaikan = true;
+        }
+      }
+
+      const catatanUtama = document.getElementById('catatan_utama').value.trim();
+      if (catatanUtama !== '') adaCatatanAtauPerbaikan = true;
+
+      const reportData = {
+        no_dokumen: finalNoDokumen,
+        project_no: document.getElementById('project_no').value,
+        project_name: projectName,
+        tanggal: document.getElementById('tanggal').value,
+        start_time: document.getElementById('start_time').value,
+        finish_time: document.getElementById('finish_time').value,
+        spec_system: document.getElementById('spec_system').value,
+        service_ke: document.getElementById('service_ke').value,
+        escalator_no: document.getElementById('escalator_no').value,
+        status_val: document.getElementById('status_val').value,
+        type_escalator: document.getElementById('type_escalator').value,
+        catatan_utama: catatanUtama,
+        nama_teknisi: document.getElementById('nama_teknisi').value,
+        tgl_teknisi: document.getElementById('tgl_teknisi').value,
+        ttd_teknisi: document.getElementById('canvas1').toDataURL(),
+        nama_supervisor: document.getElementById('nama_supervisor').value,
+        tgl_supervisor: document.getElementById('tgl_supervisor').value,
+        ttd_supervisor: document.getElementById('canvas2').toDataURL(),
+        nama_customer: document.getElementById('nama_customer').value,
+        tgl_customer: document.getElementById('tgl_customer').value,
+        ttd_customer: document.getElementById('canvas3').toDataURL(),
+        checkpoints: checkpoints,
+        has_notes: adaCatatanAtauPerbaikan,
+        updated_at: new Date().toLocaleString('id-ID')
+      };
+
+      try {
+        await database.ref('reports/escalator_travelator/' + finalNoDokumen).set(reportData);
+        localStorage.setItem('lastEscTrav_Number', parseInt(finalNoDokumen, 10));
+        alert("✅ Service Report No. " + finalNoDokumen + " Berhasil Disimpan!");
+        
+        const nextNumber = manualNum + 1;
+        document.getElementById('no_dokumen').value = String(nextNumber).padStart(5, '0');
+        nomorSudahDiGenerate = true;
+        nomorManualDiedit = false;
+      } catch (error) {
+        alert("❌ Gagal menyimpan: " + error.message);
+      }
+    });
+
+    // ==================== RIWAYAT PER BULAN ====================
+    document.getElementById('btnHistory').addEventListener('click', async () => {
+      document.getElementById('modalRiwayat').style.display = 'block';
+      const historyList = document.getElementById('historyList');
+      historyList.innerHTML = "Memuat data...";
+      
+      try {
+        const snapshot = await database.ref('reports/escalator_travelator').once('value');
+        if (snapshot.exists()) {
+          allReportsData = snapshot.val();
+          window.loadedReports = allReportsData;
+          populateYearFilter(allReportsData);
+          
+          const now = new Date();
+          document.getElementById('filterBulan').value = now.getMonth().toString();
+          applyFilter();
+        } else { 
+          historyList.innerHTML = "Belum ada riwayat."; 
+        }
+      } catch (error) { 
+        historyList.innerHTML = "Gagal: " + error.message; 
+      }
+    });
+
+    function populateYearFilter(data) {
+      const yearSelect = document.getElementById('filterTahun');
+      const years = new Set();
+      const currentYear = new Date().getFullYear();
+      
+      Object.values(data).forEach(item => {
+        if (item.tanggal) {
+          const year = new Date(item.tanggal).getFullYear();
+          if (!isNaN(year)) years.add(year);
+        }
+      });
+      years.add(currentYear);
+      years.add(currentYear - 1);
+      
+      const sortedYears = Array.from(years).sort((a, b) => b - a);
+      yearSelect.innerHTML = '<option value="all">Semua Tahun</option>' + 
+        sortedYears.map(y => `<option value="${y}" ${y === currentYear ? 'selected' : ''}>${y}</option>`).join('');
+    }
+
+    function applyFilter() {
+      const bulanFilter = document.getElementById('filterBulan').value;
+      const tahunFilter = document.getElementById('filterTahun').value;
+      
+      if (!allReportsData || Object.keys(allReportsData).length === 0) {
+        document.getElementById('historyList').innerHTML = "Belum ada riwayat.";
+        return;
+      }
+      
+      let filteredData = {};
+      Object.keys(allReportsData).forEach(key => {
+        const item = allReportsData[key];
+        if (!item.tanggal) return;
+        
+        const date = new Date(item.tanggal);
+        const itemMonth = date.getMonth().toString();
+        const itemYear = date.getFullYear().toString();
+        
+        const matchBulan = (bulanFilter === 'all' || itemMonth === bulanFilter);
+        const matchTahun = (tahunFilter === 'all' || itemYear === tahunFilter);
+        
+        if (matchBulan && matchTahun) filteredData[key] = item;
+      });
+      
+      displayStats(filteredData, bulanFilter, tahunFilter);
+      renderGroupedHistory(filteredData, bulanFilter);
+    }
+
+    function displayStats(filteredData, bulanFilter, tahunFilter) {
+      const statsDiv = document.getElementById('statsSummary');
+      statsDiv.style.display = 'grid';
+      
+      let totalLaporan = 0, denganCatatan = 0;
+      Object.values(filteredData).forEach(item => {
+        totalLaporan++;
+        if (item.has_notes) denganCatatan++;
+      });
+      
+      document.getElementById('statTotalLaporan').textContent = totalLaporan;
+      document.getElementById('statDenganCatatan').textContent = denganCatatan;
+      
+      let periodeText = '';
+      if (bulanFilter === 'all' && tahunFilter === 'all') periodeText = 'Semua';
+      else if (bulanFilter === 'all') periodeText = tahunFilter;
+      else if (tahunFilter === 'all') periodeText = monthNames[parseInt(bulanFilter)];
+      else periodeText = `${monthNames[parseInt(bulanFilter)]} ${tahunFilter}`;
+      
+      document.getElementById('statBulanDitampilkan').textContent = periodeText;
+    }
+
+    function renderGroupedHistory(filteredData, bulanFilter) {
+      const historyList = document.getElementById('historyList');
+      if (Object.keys(filteredData).length === 0) {
+        historyList.innerHTML = '<div style="text-align:center; padding:20px; color:#6c757d;">Tidak ada data untuk filter ini.</div>';
+        return;
+      }
+      
+      if (bulanFilter === 'all') {
+        const groups = {};
+        Object.keys(filteredData).forEach(key => {
+          const item = filteredData[key];
+          if (!item.tanggal) return;
+          const date = new Date(item.tanggal);
+          const monthKey = `${date.getFullYear()}-${date.getMonth()}`;
+          const monthLabel = `${monthNames[date.getMonth()]} ${date.getFullYear()}`;
+          if (!groups[monthKey]) groups[monthKey] = { label: monthLabel, items: [] };
+          groups[monthKey].items.push({ key, item });
+        });
+        
+        const sortedKeys = Object.keys(groups).sort((a, b) => {
+          const [yearA, monthA] = a.split('-').map(Number);
+          const [yearB, monthB] = b.split('-').map(Number);
+          return (yearB * 12 + monthB) - (yearA * 12 + monthA);
+        });
+        
+        let html = '';
+        sortedKeys.forEach(groupKey => {
+          const group = groups[groupKey];
+          group.items.sort((a, b) => new Date(b.item.tanggal || 0) - new Date(a.item.tanggal || 0));
+          html += `<div class="month-group-header"><span>📅 ${group.label}</span><span class="count-badge">${group.items.length} laporan</span></div>`;
+          group.items.forEach(({ key, item }) => { html += buildHistoryItemHTML(key, item); });
+        });
+        historyList.innerHTML = html;
+      } else {
+        const items = Object.keys(filteredData).map(key => ({ key, item: filteredData[key] }));
+        items.sort((a, b) => new Date(b.item.tanggal || 0) - new Date(a.item.tanggal || 0));
+        let html = '';
+        items.forEach(({ key, item }) => { html += buildHistoryItemHTML(key, item); });
+        historyList.innerHTML = html;
+      }
+    }
+
+    function buildHistoryItemHTML(key, item) {
+      const noDokumen = item.no_dokumen || key;
+      const projectName = item.project_name || '(Tanpa Nama Proyek)';
+      const tanggal = item.tanggal || '-';
+      const escalatorNo = item.escalator_no || '-';
+      
+      let catatanCount = 0, catatanSources = [];
+      if (item.catatan_utama && item.catatan_utama.trim() !== '') {
+        catatanCount++;
+        catatanSources.push('Umum');
+      }
+      if (item.checkpoints) {
+        const itemsWithNotes = Object.values(item.checkpoints).filter(cp => 
+          (cp.kondisi && cp.kondisi.trim() !== '' && cp.kondisi.toLowerCase() !== 'ok' && cp.kondisi.toLowerCase() !== 'baik' && cp.kondisi !== '✓') || 
+          (cp.keterangan && cp.keterangan.trim() !== '')
+        );
+        if (itemsWithNotes.length > 0) {
+          catatanCount += itemsWithNotes.length;
+          catatanSources.push(itemsWithNotes.length + ' item');
+        }
+      }
+      
+      const hasNotes = catatanCount > 0;
+      const noteClass = hasNotes ? 'has-notes' : '';
+      const noteBadge = hasNotes ? `<span class="note-badge">📝 ${catatanCount} catatan (${catatanSources.join(', ')})</span>` : '';
+      
+      return `<div class="history-item ${noteClass}" onclick="muatLaporan('${key}')">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap;">
+          <div style="flex: 1;">
+            <strong>[Nº ${noDokumen}]</strong> ${projectName} (Esc: ${escalatorNo})
+            ${noteBadge}
+          </div>
+          <div style="font-size: 11px; color: #666; white-space: nowrap; margin-left: 10px;">
+            📅 ${tanggal}
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function resetFilter() {
+      const now = new Date();
+      document.getElementById('filterBulan').value = now.getMonth().toString();
+      document.getElementById('filterTahun').value = now.getFullYear().toString();
+      applyFilter();
+    }
+
+    window.muatLaporan = function(key) {
+      const item = window.loadedReports[key];
+      if (!item) return;
+
+      document.getElementById('no_dokumen').value = item.no_dokumen || key;
+      document.getElementById('project_no').value = item.project_no || '';
+      document.getElementById('project_name').value = item.project_name || '';
+      document.getElementById('tanggal').value = item.tanggal || '';
+      document.getElementById('start_time').value = item.start_time || '';
+      document.getElementById('finish_time').value = item.finish_time || '';
+      document.getElementById('spec_system').value = item.spec_system || '';
+      document.getElementById('service_ke').value = item.service_ke || '';
+      document.getElementById('escalator_no').value = item.escalator_no || '';
+      document.getElementById('status_val').value = item.status_val || '';
+      document.getElementById('type_escalator').value = item.type_escalator || '';
+      document.getElementById('catatan_utama').value = item.catatan_utama || '';
+      
+      document.getElementById('nama_teknisi').value = item.nama_teknisi || '';
+      document.getElementById('tgl_teknisi').value = item.tgl_teknisi || '';
+      document.getElementById('nama_supervisor').value = item.nama_supervisor || '';
+      document.getElementById('tgl_supervisor').value = item.tgl_supervisor || '';
+      document.getElementById('nama_customer').value = item.nama_customer || '';
+      document.getElementById('tgl_customer').value = item.tgl_customer || '';
+
+      drawImageOnCanvas('canvas1', item.ttd_teknisi);
+      drawImageOnCanvas('canvas2', item.ttd_supervisor);
+      drawImageOnCanvas('canvas3', item.ttd_customer);
+
+      if (item.checkpoints) {
+        for (let i = 1; i <= 29; i++) {
+          const cp = item.checkpoints[`item_${i}`];
+          if (cp) {
+            if (document.getElementById(`k_${i}`)) document.getElementById(`k_${i}`).value = cp.kondisi || '';
+            if (document.getElementById(`ket_${i}`)) document.getElementById(`ket_${i}`).value = cp.keterangan || '';
+          }
+        }
+      }
+
+      closeModal();
+      alert("✅ Mode Edit: Laporan No. " + item.no_dokumen + " berhasil dimuat. Klik 'SIMPAN CLOUD' untuk memperbarui data.");
+    };
+
+    window.closeModal = function() {
+      document.getElementById('modalRiwayat').style.display = 'none';
+    };
+
+    window.onload = function() {
+      checkAccess();
+      setupCanvas('canvas1');
+      setupCanvas('canvas2');
+      setupCanvas('canvas3');
+      
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('tanggal').value = today;
+      document.getElementById('tgl_teknisi').value = today;
+      document.getElementById('tgl_supervisor').value = today;
+      document.getElementById('tgl_customer').value = today;
+      
+      database.ref('counters/escalator_travelator_report_no').once('value').then(snapshot => {
+        const lastNumber = snapshot.val() || 0;
+        document.getElementById('no_dokumen').value = String(lastNumber + 1).padStart(5, '0');
+        nomorSudahDiGenerate = true;
+      }).catch(() => {
+        let localLast = parseInt(localStorage.getItem('lastEscTrav_Number') || '0', 10);
+        document.getElementById('no_dokumen').value = String(localLast + 1).padStart(5, '0');
+        nomorSudahDiGenerate = true;
+      });
+    };
+  </script>
+</body>
+</html>

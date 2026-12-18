@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Arsip - PT. EKAPERKASA REKABUANA</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        :root { --bg-primary: #0f172a; --bg-secondary: #1e293b; --bg-tertiary: #334155; --text-primary: #f1f5f9; --text-secondary: #94a3b8; --border-color: #334155; --radius-lg: 16px; }
+        body { background: var(--bg-secondary); color: var(--text-primary); font-family: 'Inter', sans-serif; padding: 24px; }
+        .table-responsive-custom { background: var(--bg-primary); border-radius: var(--radius-lg); padding: 20px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); border: 1px solid var(--border-color); }
+        .form-control, .form-select { background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-primary); }
+        .modal-content { background: var(--bg-primary); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-lg); }
+        .preview-thumbnail { width: 100px; height: 100px; object-fit: cover; border: 2px solid var(--border-color); border-radius: 6px; cursor: pointer; }
+        .foto-item { position: relative; display: inline-block; margin: 5px; }
+        .foto-item .hapus-foto { position: absolute; top: -8px; right: -8px; background: #dc3545; color: white; border: none; border-radius: 50%; width: 24px; height: 24px; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        #videoKamera { width: 100%; max-width: 640px; border-radius: 10px; background: #000; border: 3px solid var(--border-color); transform: scaleX(-1); }
+        .btn-primary { background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%); border: none; }
+    </style>
+</head>
+<body>
+    <!-- Header Navigasi Sederhana -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="fw-bold mb-1"><i class="fa-solid fa-box-archive me-2"></i>Dokumen Arsip</h4>
+            <p style="color:var(--text-secondary)" class="mb-0">Manajemen dokumen dengan multi-foto (Local Storage)</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="index.html" class="btn btn-outline-light"><i class="fa-solid fa-home me-1"></i> Home</a>
+            <button class="btn btn-primary" onclick="bukaModalArsip()"><i class="fa-solid fa-plus me-1"></i> Unggah Arsip</button>
+        </div>
+    </div>
+
+    <!-- Tabel Arsip -->
+    <div class="table-responsive-custom">
+        <div class="d-flex gap-2 mb-3">
+            <input type="text" id="searchArsip" class="form-control" placeholder="Cari arsip..." onkeyup="filterTabelArsip()">
+            <button class="btn btn-outline-success" onclick="eksporExcel('tabelArsipData', 'Data_Arsip_EPR')"><i class="fa-solid fa-file-excel me-1"></i> Ekspor</button>
+        </div>
+        <table class="table table-hover align-middle text-white" id="tabelArsipData">
+            <thead><tr><th>KODE</th><th>NAMA</th><th>DIVISI</th><th>KATEGORI</th><th>TANGGAL</th><th>STATUS</th><th>FILE</th><th>AKSI</th></tr></thead>
+            <tbody id="tbodyArsip"></tbody>
+        </table>
+    </div>
+
+    <!-- Modal Upload Arsip -->
+    <div class="modal fade" id="modalArsip" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header"><h5 class="modal-title"><i class="fa-solid fa-folder-plus me-2"></i>Unggah Arsip</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+                <div class="modal-body">
+                    <form id="formArsip">
+                        <div class="row">
+                            <div class="col-md-6 mb-3"><label class="form-label">Kode *</label><input type="text" id="arsipKode" class="form-control" required></div>
+                            <div class="col-md-6 mb-3"><label class="form-label">Tanggal *</label><input type="date" id="arsipTgl" class="form-control" required></div>
+                        </div>
+                        <div class="mb-3"><label class="form-label">Nama Dokumen *</label><input type="text" id="arsipNama" class="form-control" required></div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3"><label class="form-label">Divisi *</label><select id="arsipDivisi" class="form-select"><option>Keuangan</option><option>HRD</option><option>Operasional</option><option>Pemasaran</option></select></div>
+                            <div class="col-md-6 mb-3"><label class="form-label">Kategori *</label><input type="text" id="arsipKategori" class="form-control" required></div>
+                        </div>
+                        <div class="mb-3"><label class="form-label">Pilih Berkas (multiple)</label><input type="file" id="arsipFile" class="form-control" accept="image/*,.pdf" multiple onchange="handleFileSelect(this)"></div>
+                        <div class="mb-3"><button type="button" class="btn btn-info w-100" onclick="bukaKameraArsip()"><i class="fa-solid fa-camera me-2"></i>Ambil Foto</button></div>
+                        <div class="mb-3">
+                            <label class="form-label">Preview File:</label>
+                            <div id="previewContainer" class="d-flex flex-wrap gap-2 p-2 border rounded" style="min-height:100px;background:var(--bg-tertiary)"><p class="text-muted m-auto">Belum ada file</p></div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-primary" onclick="simpanArsipLokal()"><i class="fa-solid fa-save me-1"></i> Simpan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Kamera -->
+    <div class="modal fade" id="modalKamera" tabindex="-1" data-bs-backdrop="static">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-dark text-white"><h5 class="modal-title"><i class="fa-solid fa-camera me-2"></i>Ambil Foto</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="stopKamera()"></button></div>
+                <div class="modal-body text-center">
+                    <div class="mb-3"><video id="videoKamera" autoplay playsinline></video></div>
+                    <canvas id="canvasKamera" style="display:none"></canvas>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Foto Terambil:</label>
+                        <div id="previewFotoContainer" class="d-flex flex-wrap gap-2 justify-content-center p-2 border rounded" style="min-height:80px;background:var(--bg-tertiary)"><p class="text-muted m-auto">Belum ada foto</p></div>
+                    </div>
+                    <div class="d-flex justify-content-center gap-2">
+                        <button type="button" class="btn btn-primary" id="btnMulaiKamera" onclick="startKamera()"><i class="fa-solid fa-video me-1"></i> Mulai</button>
+                        <button type="button" class="btn btn-success btn-lg" id="btnAmbilFoto" onclick="ambilFoto()" disabled><i class="fa-solid fa-camera me-1"></i> Ambil</button>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" onclick="stopKamera()">Batal</button>
+                    <button type="button" class="btn btn-success" id="btnGunakanFoto" onclick="gunakanFoto()" disabled><i class="fa-solid fa-check me-1"></i> Gunakan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// ==================== LOGIKA LOKAL (TANPA GAS) ====================
+let daftarFileArsip = [];
+let daftarFotoKamera = [];
+let videoStream = null;
+
+// Load data saat halaman dibuka
+window.onload = function() { loadArsipData(); };
+
+function getArsipDB() { return JSON.parse(localStorage.getItem('epr_arsip_db')) || []; }
+function saveArsipDB(data) { localStorage.setItem('epr_arsip_db', JSON.stringify(data)); }
+
+function loadArsipData() {
+    const list = getArsipDB();
+    const tbody = document.getElementById('tbodyArsip');
+    tbody.innerHTML = list.length === 0 ? '<tr><td colspan="8" class="text-center text-muted">Belum ada dokumen.</td></tr>' : '';
+    
+    list.forEach((item, index) => {
+        let badge = "bg-success";
+        if (item.status === "Inaktif") badge = "bg-warning text-dark";
+        
+        const fileCount = item.files ? item.files.length : 0;
+        const btnFile = fileCount > 0 ? `<button class="btn btn-sm btn-outline-primary" onclick="lihatFile(${index})"><i class="fa-solid fa-images"></i> ${fileCount}</button>` : '-';
+        
+        tbody.innerHTML += `
+        <tr>
+            <td><strong>${item.kode}</strong></td>
+            <td>${item.nama}</td>
+            <td>${item.divisi}</td>
+            <td>${item.kategori}</td>
+            <td>${item.tgl}</td>
+            <td><span class="badge ${badge}">${item.status}</span></td>
+            <td>${btnFile}</td>
+            <td><button class="btn btn-sm btn-outline-danger" onclick="hapusArsip(${index})"><i class="fa-solid fa-trash"></i></button></td>
+        </tr>`;
+    });
+}
+
+function simpanArsipLokal() {
+    if (daftarFileArsip.length === 0) return Swal.fire('Peringatan', 'Pilih minimal 1 file!', 'warning');
+    
+    const payload = {
+        kode: document.getElementById('arsipKode').value.trim(),
+        nama: document.getElementById('arsipNama').value.trim(),
+        divisi: document.getElementById('arsipDivisi').value,
+        kategori: document.getElementById('arsipKategori').value.trim(),
+        tgl: document.getElementById('arsipTgl').value,
+        status: "Aktif",
+        files: daftarFileArsip // Simpan base64 string di localstorage
+    };
+
+    if (!payload.kode || !payload.nama || !payload.tgl) return Swal.fire('Error', 'Lengkapi field wajib!', 'error');
+
+    const db = getArsipDB();
+    db.push(payload);
+    saveArsipDB(db);
+    
+    bootstrap.Modal.getInstance(document.getElementById('modalArsip')).hide();
+    resetFormArsip();
+    Swal.fire({ icon: 'success', title: 'Berhasil!', timer: 1500, showConfirmButton: false });
+    loadArsipData();
+}
+
+function hapusArsip(index) {
+    Swal.fire({ title: 'Hapus arsip ini?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#dc3545' }).then(res => {
+        if (res.isConfirmed) {
+            const db = getArsipDB();
+            db.splice(index, 1);
+            saveArsipDB(db);
+            loadArsipData();
+            Swal.fire('Terhapus!', '', 'success');
+        }
+    });
+}
+
+function lihatFile(index) {
+    const db = getArsipDB();
+    const item = db[index];
+    if (!item.files || item.files.length === 0) return;
+    
+    let html = '<div class="row">';
+    item.files.forEach((f, i) => {
+        if (f.type.startsWith('image/')) {
+            html += `<div class="col-md-4 mb-3"><img src="${f.data}" class="img-fluid rounded border"></div>`;
+        } else {
+            html += `<div class="col-md-4 mb-3"><div class="p-3 border rounded text-center"><i class="fa-solid fa-file-pdf fa-3x text-danger"></i><br>${f.name}</div></div>`;
+        }
+    });
+    html += '</div>';
+    Swal.fire({ title: `File Arsip: ${item.nama}`, html: html, width: '90%' });
+}
+
+// --- Fungsi Kamera & File Handling (Sama persis logika aslinya) ---
+function bukaModalArsip() { resetFormArsip(); new bootstrap.Modal(document.getElementById('modalArsip')).show(); }
+function resetFormArsip() { document.getElementById('formArsip').reset(); daftarFileArsip = []; daftarFotoKamera = []; updatePreviewArsip(); }
+
+function handleFileSelect(input) {
+    Array.from(input.files).forEach(file => {
+        const reader = new FileReader();
+        reader.onload = e => {
+            daftarFileArsip.push({ name: file.name, type: file.type, data: e.target.result });
+            updatePreviewArsip();
+        };
+        reader.readAsDataURL(file);
+    });
+    input.value = '';
+}
+
+function updatePreviewArsip() {
+    const container = document.getElementById('previewContainer');
+    if (daftarFileArsip.length === 0) { container.innerHTML = '<p class="text-muted m-auto">Belum ada file</p>'; return; }
+    container.innerHTML = daftarFileArsip.map((f, idx) => `
+        <div class="foto-item">
+            ${f.type.startsWith('image/') ? `<img src="${f.data}" class="preview-thumbnail">` : `<div class="preview-thumbnail d-flex align-items-center justify-content-center bg-dark"><i class="fa-solid fa-file-pdf fa-2x text-danger"></i></div>`}
+            <button type="button" class="hapus-foto" onclick="hapusFileArsip(${idx})"><i class="fa-solid fa-times"></i></button>
+        </div>
+    `).join('');
+}
+
+function hapusFileArsip(idx) { daftarFileArsip.splice(idx, 1); updatePreviewArsip(); }
+
+// Kamera Functions
+function bukaKameraArsip() { 
+    daftarFotoKamera = []; 
+    document.getElementById('previewFotoContainer').innerHTML = '<p class="text-muted m-auto">Belum ada foto</p>';
+    document.getElementById('btnAmbilFoto').disabled = true;
+    document.getElementById('btnGunakanFoto').disabled = true;
+    new bootstrap.Modal(document.getElementById('modalKamera')).show(); 
+}
+
+async function startKamera() {
+    try {
+        videoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        document.getElementById('videoKamera').srcObject = videoStream;
+        document.getElementById('btnMulaiKamera').style.display = 'none';
+        document.getElementById('btnAmbilFoto').disabled = false;
+    } catch (err) { Swal.fire('Error', 'Gagal akses kamera: ' + err.message, 'error'); }
+}
+
+function ambilFoto() {
+    const video = document.getElementById('videoKamera');
+    const canvas = document.getElementById('canvasKamera');
+    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    const dataUrl = canvas.toDataURL('image/png');
+    daftarFotoKamera.push(dataUrl);
+    
+    const container = document.getElementById('previewFotoContainer');
+    container.innerHTML = daftarFotoKamera.map((d, i) => `<img src="${d}" class="preview-thumbnail" style="margin:2px">`).join('');
+    document.getElementById('btnGunakanFoto').disabled = false;
+}
+
+function gunakanFoto() {
+    daftarFotoKamera.forEach(d => {
+        daftarFileArsip.push({ name: `foto_${Date.now()}.png`, type: 'image/png', data: d });
+    });
+    bootstrap.Modal.getInstance(document.getElementById('modalKamera')).hide();
+    stopKamera();
+    updatePreviewArsip();
+}
+
+function stopKamera() { if (videoStream) { videoStream.getTracks().forEach(t => t.stop()); videoStream = null; } }
+
+// Helper Export Excel
+function eksporExcel(tableID, filename) {
+    const wb = XLSX.utils.table_to_book(document.getElementById(tableID), { sheet: "Sheet1" });
+    XLSX.writeFile(wb, `${filename}_${new Date().getTime()}.xlsx`);
+}
+function filterTabelArsip() {
+    const val = document.getElementById('searchArsip').value.toLowerCase();
+    document.querySelectorAll('#tbodyArsip tr').forEach(row => row.style.display = row.innerText.toLowerCase().includes(val) ? '' : 'none');
+}
+</script>
+</body>
+</html>

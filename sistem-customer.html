@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Management - PT. EKAPERKASA REKABUANA</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f5f5f5; }
+        .main-app { display: block; }
+        .header { background: #2E7D32; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
+        .logo-header { display: flex; align-items: center; gap: 15px; }
+        .logo { width: 50px; height: 50px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #2E7D32; font-weight: bold; font-size: 20px; }
+        .container { padding: 20px; max-width: 1400px; margin: 0 auto; }
+        .btn { padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; font-size: 14px; font-weight: bold; margin: 5px; }
+        .btn-green { background: #4CAF50; color: white; }
+        .btn-blue { background: #2196F3; color: white; }
+        .btn-orange { background: #FF9800; color: white; }
+        .btn-red { background: #f44336; color: white; }
+        .btn-sm { padding: 6px 12px; font-size: 12px; }
+        .stats-row { display: flex; gap: 20px; margin: 20px 0; flex-wrap: wrap; }
+        .stat-card { flex: 1; min-width: 200px; padding: 20px; border-radius: 10px; text-align: center; color: white; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .stat-card h3 { font-size: 32px; margin-bottom: 5px; }
+        .stat-card p { font-size: 14px; opacity: 0.9; }
+        .stat-card.green { background: linear-gradient(135deg, #4CAF50, #2E7D32); }
+        .stat-card.blue { background: linear-gradient(135deg, #2196F3, #1976D2); }
+        .stat-card.orange { background: linear-gradient(135deg, #FF9800, #F57C00); }
+        .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: bold; color: #333; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; font-size: 14px; }
+        .lift-row { display: flex; gap: 10px; align-items: flex-end; margin-bottom: 10px; padding: 10px; background: #f9f9f9; border-radius: 5px; border: 1px solid #eee; }
+        .lift-row .form-group { margin-bottom: 0; }
+        .lift-row .col-type { flex: 2; }
+        .lift-row .col-qty { width: 90px; }
+        .lift-row .col-price { flex: 1.2; }
+        .lift-row .col-total { width: 150px; }
+        .lift-row .col-total input { background: #E8F5E9; font-weight: bold; color: #2E7D32; }
+        .lift-row .btn-remove { background: #f44336; color: white; border: none; padding: 10px 15px; border-radius: 5px; cursor: pointer; height: 42px; display: flex; align-items: center; justify-content: center; }
+        .lift-row .btn-remove:hover { background: #d32f2f; }
+        .lift-row label { font-size: 12px !important; font-weight: normal !important; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        table th, table td { border: 1px solid #ddd; padding: 12px; text-align: left; vertical-align: top; }
+        table th { background: #2E7D32; color: white; }
+        .badge { padding: 5px 10px; border-radius: 12px; font-size: 12px; font-weight: bold; }
+        .badge-aktif { background: #E8F5E9; color: #2E7D32; }
+        .badge-nonaktif { background: #FFEBEE; color: #C62828; }
+        .badge-unit { background: #E3F2FD; color: #1565C0; }
+        .hidden { display: none !important; }
+        .search-box { margin-bottom: 15px; }
+        .search-box input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; }
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-overlay.active { display: flex; }
+        .modal-content { background: white; border-radius: 10px; padding: 25px; width: 90%; max-width: 600px; max-height: 90vh; overflow-y: auto; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid #2E7D32; padding-bottom: 10px; }
+        .modal-header h3 { color: #2E7D32; }
+        #modalCustomerDetail .modal-content {
+            background: white;
+            border-radius: 10px;
+            padding: 25px;
+            width: 90%;
+            max-width: 700px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .close-btn { background: none; border: none; font-size: 28px; cursor: pointer; color: #999; }
+        .loading { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 30px; border-radius: 10px; box-shadow: 0 5px 20px rgba(0,0,0,0.3); z-index: 2000; text-align: center; }
+        .loading-spinner { border: 4px solid #f3f3f3; border-top: 4px solid #2E7D32; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 0 auto 15px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .unit-checklist { max-height: 300px; overflow-y: auto; border: 1px solid #ddd; border-radius: 5px; padding: 10px; background: #fafafa; }
+        .unit-item { display: flex; align-items: center; padding: 8px; margin-bottom: 5px; background: white; border-radius: 5px; border: 1px solid #eee; }
+        .unit-item:hover { background: #f0f0f0; }
+        .unit-item input[type="checkbox"] { margin-right: 10px; width: 18px; height: 18px; cursor: pointer; }
+        .unit-item label { flex: 1; cursor: pointer; font-size: 13px; }
+        .unit-item .unit-price { font-weight: bold; color: #2E7D32; margin-left: 10px; font-size: 12px; text-align: right; }
+        .unit-summary { background: #E8F5E9; padding: 10px; border-radius: 5px; margin-top: 10px; font-size: 13px; }
+        .unit-summary strong { color: #2E7D32; }
+        .total-box { background: linear-gradient(135deg, #FFF3E0, #FFE0B2); padding: 15px; border-radius: 8px; margin-top: 15px; border: 2px solid #FF9800; }
+        .total-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed #FFB74D; }
+        .total-row:last-child { border-bottom: none; padding-top: 12px; margin-top: 5px; border-top: 2px solid #FF9800; }
+        .total-row .label { font-size: 14px; color: #666; }
+        .total-row .value { font-size: 16px; font-weight: bold; color: #333; }
+        .total-row.grand-total .label { font-size: 16px; font-weight: bold; color: #E65100; }
+        .total-row.grand-total .value { font-size: 20px; font-weight: bold; color: #E65100; }
+        .lift-type-suggestions { max-height: 150px; overflow-y: auto; border: 1px solid #ddd; border-radius: 5px; background: white; margin-top: 5px; display: none; }
+        .lift-type-suggestions.active { display: block; }
+        .suggestion-item { padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #eee; font-size: 13px; }
+        .suggestion-item:hover { background: #f0f0f0; }
+        .suggestion-item:last-child { border-bottom: none; }
+        .no-suggestions { padding: 10px; text-align: center; color: #999; font-size: 12px; }
+        .tahun-filter { background: white; padding: 10px 15px; border-radius: 8px; border: 2px solid #2E7D32; display: inline-flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+        .tahun-filter label { font-weight: bold; color: #2E7D32; margin: 0; }
+        .tahun-filter select { padding: 8px 12px; border: 1px solid #2E7D32; border-radius: 5px; font-size: 14px; font-weight: bold; color: #2E7D32; cursor: pointer; }
+        
+        /* ✅ BANNER READ-ONLY */
+        .readonly-banner {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            border: 2px solid #fbbf24;
+            border-radius: 12px;
+            padding: 15px 20px;
+            margin-bottom: 20px;
+            display: none;
+            align-items: center;
+            gap: 15px;
+            color: #1e293b;
+        }
+        .readonly-banner.active { display: flex; }
+        .readonly-banner i { font-size: 32px; color: #1e293b; }
+        .readonly-banner .text h4 { font-weight: bold; margin-bottom: 3px; }
+        .readonly-banner .text p { font-size: 13px; margin: 0; }
+        
+        .admin-only { display: inline-block; }
+        .admin-only.hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <div id="loading" class="loading"><div class="loading-spinner"></div><p id="loadingText">Memuat...</p></div>
+
+    <div id="mainApp" class="main-app">
+        <div class="header">
+            <div class="logo-header">
+                <div class="logo">EPR</div>
+                <h1>PT. EKAPERKASA REKABUANA</h1>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: center;">
+                <span id="userBadge" style="background:rgba(255,255,255,0.2); padding:5px 15px; border-radius:20px; font-size:12px;">Admin</span>
+                <a href="index.html"><button class="btn btn-red btn-sm">🏠 Home</button></a>
+            </div>
+        </div>
+        
+        <div style="background: #f4f4f4; padding: 10px 20px; border-bottom: 2px solid #2E7D32; display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+            <span style="font-weight: bold; color: #333; margin-right: 10px;">🔄 Pindah Sistem:</span>
+            <a href="index.html" style="text-decoration: none;"><button class="btn btn-blue btn-sm">🏠 Home</button></a>
+            <a href="sistem-piutang.html" style="text-decoration: none;"><button class="btn btn-green btn-sm">💰 Piutang</button></a>
+            <a href="service.html" style="text-decoration: none;"><button class="btn btn-orange btn-sm">🔧 Service</button></a>
+        </div>
+
+        <div class="container">
+            <!-- ✅ BANNER READ-ONLY -->
+            <div id="readonlyBanner" class="readonly-banner">
+                <i class="fas fa-lock"></i>
+                <div class="text flex-1">
+                    <h4>⚠️ Mode Lihat Saja (Read-Only)</h4>
+                    <p>Anda tidak memiliki akses untuk input/edit data customer. Hanya <strong>Admin Maintenance</strong> yang dapat melakukan perubahan.</p>
+                </div>
+                <div class="text-right text-xs font-bold">
+                    <div>Role Anda:</div>
+                    <div id="userRoleDisplay" class="bg-slate-800 text-amber-400 px-3 py-1 rounded-full mt-1">-</div>
+                </div>
+            </div>
+
+            <div style="margin: 20px 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                <div>
+                    <button class="btn btn-green admin-only" onclick="showForm()">+ Tambah Customer</button>
+                    <button class="btn btn-blue" onclick="showList()">📋 Daftar Customer</button>
+                </div>
+                <div class="tahun-filter">
+                    <label>📅 Tahun Piutang:</label>
+                    <select id="tahunFilter" onchange="gantiTahun()">
+                        <!-- Options akan di-generate otomatis -->
+                    </select>
+                </div>
+            </div>
+            
+            <div class="stats-row">
+                <div class="stat-card green"><h3 id="totalCustomer">0</h3><p>Total Customer</p></div>
+                <div class="stat-card blue"><h3 id="totalPiutang">0</h3><p>Total Invoice</p></div>
+                <div class="stat-card orange"><h3 id="totalBelumLunas">0</h3><p>Belum Lunas</p></div>
+            </div>
+
+            <div id="formSection" class="card hidden">
+                <h2 style="margin-bottom: 20px; color: #2E7D32;">Input Data Customer</h2>
+                <input type="hidden" id="editIndex" value="-1">
+                
+                <div class="form-group"><label>Nama Customer / Rumah Sakit *</label><input type="text" id="custName" placeholder="Contoh: RSU Grand Mitra Medika"></div>
+                <div class="form-group"><label>Alamat Lengkap *</label><textarea id="custAddress" rows="3"></textarea></div>
+                <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+                    <div class="form-group" style="flex: 1;"><label>Kota *</label><input type="text" id="custCity"></div>
+                    <div class="form-group" style="flex: 1;"><label>Telepon *</label><input type="text" id="custPhone"></div>
+                </div>
+                <div class="form-group"><label>PIC (Person In Charge)</label><input type="text" id="custPIC" placeholder="Nama kontak person"></div>
+                
+                <div class="form-group">
+                    <label>Daftar Unit Lift & Harga Servis *</label>
+                    <div id="liftContainer"></div>
+                    <button type="button" class="btn btn-blue btn-sm" onclick="addLiftRow()" style="margin-top: 10px; width: 100%;">
+                        <i class="fas fa-plus"></i> Tambah Unit Lift
+                    </button>
+                    <small style="color:#666; font-size:11px; display:block; margin-top:5px;">* Isi <strong>Jumlah Unit</strong> jika 1 tipe lift ada beberapa (misal: 5 unit @Rp 1.000.000 = Rp 5.000.000).</small>
+                </div>
+                
+                <div class="form-group">
+                    <label>Status Kontrak</label>
+                    <select id="custStatus">
+                        <option value="Aktif">Aktif</option>
+                        <option value="Non-Aktif">Non-Aktif</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Keterangan Tambahan</label>
+                    <button type="button" class="btn btn-orange btn-sm" onclick="generateRemarks()" style="margin-bottom: 8px;">🔄 Generate Keterangan dari Data Lift</button>
+                    <textarea id="custRemarks" rows="5" placeholder="Contoh: Pelanggan VIP, Kontrak s/d Des 2026"></textarea>
+                </div>
+                <div style="margin-top: 20px;">
+                    <button class="btn btn-green" onclick="simpanCustomer()">💾 Simpan Customer</button>
+                    <button class="btn btn-red" onclick="showList()">❌ Batal</button>
+                </div>
+            </div>
+
+            <div id="listSection" class="card">
+                <h2 style="margin-bottom: 20px; color: #2E7D32;">Daftar Customer</h2>
+                <div class="search-box">
+                    <input type="text" id="searchInput" placeholder="🔍 Cari customer..." onkeyup="searchCustomer()">
+                </div>
+                <div style="overflow-x: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>No</th>
+                                <th>Nama Customer</th>
+                                <th>Kota</th>
+                                <th>Jumlah Unit</th>
+                                <th>Total Tagihan</th>
+                                <th>Sisa Piutang</th>
+                                <th>Status</th>
+                                <th>Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody">
+                            <tr><td colspan="8" style="text-align: center; padding: 30px;">Memuat data...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="liftTypeSuggestions" class="lift-type-suggestions"></div>
+
+    <div id="modalPiutang" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>💰 Buat Invoice / Piutang Baru</h3>
+                <button class="close-btn" onclick="closeModalPiutang()">×</button>
+            </div>
+            
+            <div class="form-group">
+                <label>Jenis Invoice *</label>
+                <select id="piutangType">
+                    <option value="PM">PM - Maintenance</option>
+                    <option value="PP">PP - Proyek</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label>Customer</label>
+                <input type="text" id="piutangCustDisplay" readonly style="background:#f5f5f5;">
+                <input type="hidden" id="piutangCustName">
+                <input type="hidden" id="piutangCustAddress">
+            </div>
+            
+            <div class="form-group">
+                <label>Pilih Unit yang Diservis *</label>
+                <div style="margin-bottom: 10px;">
+                    <button type="button" class="btn btn-blue btn-sm" onclick="selectAllUnits()" style="margin-right: 5px;">✅ Pilih Semua</button>
+                    <button type="button" class="btn btn-red btn-sm" onclick="deselectAllUnits()">❌ Batal Pilih</button>
+                </div>
+                <div id="unitChecklist" class="unit-checklist">
+                    <p style="text-align: center; color: #999; padding: 20px;">Memuat daftar unit...</p>
+                </div>
+                <div id="unitSummary" class="unit-summary hidden">
+                    <strong>Unit dipilih:</strong> <span id="selectedCount">0</span> dari <span id="totalCount">0</span> unit
+                </div>
+            </div>
+            
+            <div class="total-box">
+                <div class="total-row">
+                    <span class="label">Subtotal (DPP)</span>
+                    <span class="value" id="subtotalAmount">Rp 0</span>
+                </div>
+                <div class="total-row">
+                    <span class="label">PPN 11%</span>
+                    <span class="value" id="ppnAmount">Rp 0</span>
+                </div>
+                <div class="total-row grand-total">
+                    <span class="label">TOTAL (Inc. PPN)</span>
+                    <span class="value" id="grandTotalAmount">Rp 0</span>
+                </div>
+            </div>
+            
+            <div style="margin-top: 20px; text-align: right;">
+                <button class="btn btn-red" onclick="closeModalPiutang()">Batal</button>
+                <button class="btn btn-green" onclick="simpanPiutang()">💾 Simpan Piutang</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyA5BtvR1HQOgi4ZttTNflF8BRfxxL0klB0",
+            authDomain: "sistem-piutang-epr-52934.firebaseapp.com",
+            databaseURL: "https://sistem-piutang-epr-52934-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "sistem-piutang-epr-52934",
+            storageBucket: "sistem-piutang-epr-52934.firebasestorage.app",
+            messagingSenderId: "1087925532487",
+            appId: "1:1087925532487:web:a2f89cc91b17a9596a7e62"
+        };
+        
+        let database;
+        var customers = [];
+        var piutangData = [];
+        var knownLiftTypes = [];
+        var knownServicePrices = [];
+        var currentCustomerLifts = [];
+        var serviceUnits = [];
+        var tahunAktif = new Date().getFullYear();
+        
+        // ✅ VARIABEL ROLE
+        var isAdminMaintenance = false;
+        var currentUserRole = '';
+        var currentUserName = '';
+
+        try {
+            firebase.initializeApp(firebaseConfig);
+            database = firebase.database();
+        } catch(e) { console.error('Firebase error:', e); }
+
+        // ============================================
+        // ✅ CEK ROLE USER
+        // ============================================
+        function checkRole() {
+            const session = sessionStorage.getItem('epr_session');
+            if (session) {
+                try {
+                    const user = JSON.parse(session);
+                    currentUserRole = user.role || 'Member';
+                    currentUserName = user.nama || user.username || 'Unknown';
+                    
+                    // ✅ HANYA ADMIN MAINTENANCE YANG BOLEH INPUT
+                    isAdminMaintenance = (currentUserRole.toLowerCase() === 'admin maintenance');
+                    
+                    // Tampilkan info user
+                    const userBadge = document.getElementById('userBadge');
+                    if (userBadge) userBadge.textContent = currentUserRole;
+                    
+                    const roleDisplay = document.getElementById('userRoleDisplay');
+                    if (roleDisplay) roleDisplay.textContent = currentUserRole;
+                    
+                    // ✅ TERAPKAN UI BERDASARKAN ROLE
+                    applyRoleBasedUI();
+                    
+                    console.log('👤 User:', currentUserName);
+                    console.log('🎭 Role:', currentUserRole);
+                    console.log('🔑 Admin Maintenance:', isAdminMaintenance);
+                } catch(e) {
+                    console.error('Error parsing session:', e);
+                }
+            }
+        }
+
+        // ============================================
+        // ✅ TERAPKAN UI BERDASARKAN ROLE
+        // ============================================
+        function applyRoleBasedUI() {
+            const banner = document.getElementById('readonlyBanner');
+            const adminOnlyElements = document.querySelectorAll('.admin-only');
+            
+            if (!isAdminMaintenance) {
+                // Bukan Admin Maintenance → tampilkan banner, sembunyikan tombol input
+                if (banner) banner.classList.add('active');
+                adminOnlyElements.forEach(el => el.classList.add('hidden'));
+            } else {
+                // Admin Maintenance → sembunyikan banner, tampilkan tombol input
+                if (banner) banner.classList.remove('active');
+                adminOnlyElements.forEach(el => el.classList.remove('hidden'));
+            }
+        }
+
+        // ============================================
+        // ✅ VALIDASI: HANYA ADMIN MAINTENANCE
+        // ============================================
+        function requireAdminMaintenance() {
+            if (!isAdminMaintenance) {
+                alert('⛔ AKSES DITOLAK!\n\nHanya Admin Maintenance yang dapat melakukan aksi ini.\n\nRole Anda: ' + currentUserRole);
+                return false;
+            }
+            return true;
+        }
+
+        function showLoading(t) { document.getElementById('loadingText').textContent = t; document.getElementById('loading').style.display = 'block'; }
+        function hideLoading() { document.getElementById('loading').style.display = 'none'; }
+
+        function bilanganKata(n) {
+            var kata = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+            if (n <= 11) return kata[n];
+            if (n < 20) return bilanganKata(n - 10) + ' belas';
+            if (n < 100) return bilanganKata(Math.floor(n / 10)) + ' puluh' + (n % 10 ? ' ' + bilanganKata(n % 10) : '');
+            return String(n);
+        }
+
+        function addLiftRow(type, price, qty) {
+            var container = document.getElementById('liftContainer');
+            var rowId = 'row_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+            var qtyVal = qty || 1;
+            var priceVal = price || '';
+            var totalVal = (parseFloat(priceVal) || 0) * qtyVal;
+            
+            var div = document.createElement('div');
+            div.className = 'lift-row';
+            div.id = rowId;
+            div.innerHTML = 
+                '<div class="form-group col-type" style="position: relative;">' +
+                    '<label>Tipe Lift</label>' +
+                    '<input type="text" class="input-lift-type" value="' + (type || '') + '" placeholder="Ketik untuk cari tipe..." oninput="showLiftSuggestions(this)" onblur="hideLiftSuggestions()" autocomplete="off">' +
+                '</div>' +
+                '<div class="form-group col-qty">' +
+                    '<label>Jumlah Unit</label>' +
+                    '<input type="number" class="input-lift-qty" value="' + qtyVal + '" min="1" oninput="updateLiftRowTotal(this)">' +
+                '</div>' +
+                '<div class="form-group col-price">' +
+                    '<label>Harga / Unit (Rp)</label>' +
+                    '<input type="number" class="input-lift-price" value="' + priceVal + '" placeholder="Cth: 1000000" oninput="updateLiftRowTotal(this)">' +
+                '</div>' +
+                '<div class="form-group col-total">' +
+                    '<label>Total</label>' +
+                    '<input type="text" class="input-lift-total" readonly value="Rp ' + totalVal.toLocaleString('id-ID') + '">' +
+                '</div>' +
+                '<button type="button" class="btn-remove" onclick="removeLiftRow(\'' + rowId + '\')" title="Hapus Baris"><i class="fas fa-trash"></i></button>';
+            container.appendChild(div);
+        }
+
+        function updateLiftRowTotal(input) {
+            var row = input.closest('.lift-row');
+            if (!row) return;
+            var qty = parseInt(row.querySelector('.input-lift-qty').value) || 0;
+            var price = parseFloat(row.querySelector('.input-lift-price').value) || 0;
+            var total = qty * price;
+            row.querySelector('.input-lift-total').value = 'Rp ' + total.toLocaleString('id-ID');
+        }
+
+        function removeLiftRow(rowId) {
+            var row = document.getElementById(rowId);
+            if (row) row.remove();
+        }
+
+        function showLiftSuggestions(inputElement) {
+            var searchText = inputElement.value.toLowerCase();
+            var suggestionsDiv = document.getElementById('liftTypeSuggestions');
+            if (!searchText) { suggestionsDiv.classList.remove('active'); return; }
+            var filtered = knownLiftTypes.filter(function(type) { return type.toLowerCase().indexOf(searchText) !== -1; });
+            if (filtered.length === 0) {
+                suggestionsDiv.innerHTML = '<div class="no-suggestions">Tidak ada tipe yang cocok. Ketik manual untuk tipe baru.</div>';
+            } else {
+                var html = '';
+                filtered.forEach(function(type) {
+                    html += '<div class="suggestion-item" onmousedown="selectLiftType(\'' + type.replace(/'/g, "\\'") + '\', this)">' + type + '</div>';
+                });
+                suggestionsDiv.innerHTML = html;
+            }
+            var rect = inputElement.getBoundingClientRect();
+            suggestionsDiv.style.position = 'fixed';
+            suggestionsDiv.style.top = (rect.bottom + 5) + 'px';
+            suggestionsDiv.style.left = rect.left + 'px';
+            suggestionsDiv.style.width = rect.width + 'px';
+            suggestionsDiv.classList.add('active');
+        }
+
+        function selectLiftType(type, element) {
+            var activeInput = document.activeElement;
+            if (activeInput && activeInput.classList.contains('input-lift-type')) { activeInput.value = type; }
+            else {
+                var inputs = document.querySelectorAll('.input-lift-type');
+                if (inputs.length > 0) inputs[inputs.length - 1].value = type;
+            }
+            hideLiftSuggestions();
+        }
+
+        function hideLiftSuggestions() {
+            var suggestionsDiv = document.getElementById('liftTypeSuggestions');
+            setTimeout(function() { suggestionsDiv.classList.remove('active'); }, 200);
+        }
+
+        function getLiftsData() {
+            var rows = document.querySelectorAll('.lift-row');
+            var lifts = [];
+            rows.forEach(function(row) {
+                var type = row.querySelector('.input-lift-type').value.trim();
+                var price = row.querySelector('.input-lift-price').value.trim();
+                var qty = parseInt(row.querySelector('.input-lift-qty').value) || 1;
+                if (type && price) {
+                    lifts.push({ type: type, price: parseFloat(price), qty: qty, total: parseFloat(price) * qty });
+                }
+            });
+            return lifts;
+        }
+
+        function generateRemarks() {
+            var lifts = getLiftsData();
+            if (lifts.length === 0) { alert('Belum ada data lift!'); return; }
+            var lines = [];
+            lifts.forEach(function(lift) {
+                var qty = lift.qty || 1;
+                if (qty === 1) {
+                    lines.push('Service 1 (satu) unit Elv tipe ' + lift.type + '    Rp. ' + lift.total.toLocaleString('id-ID') + ',-');
+                } else {
+                    lines.push('Service ' + qty + ' (' + bilanganKata(qty) + ') unit Elv tipe ' + lift.type + '    @Rp. ' + lift.price.toLocaleString('id-ID') + ',-    Rp. ' + lift.total.toLocaleString('id-ID') + ',-');
+                }
+            });
+            document.getElementById('custRemarks').value = lines.join('\n');
+        }
+
+        function renderUnitChecklist(lifts) {
+            var container = document.getElementById('unitChecklist');
+            serviceUnits = [];
+            currentCustomerLifts = lifts;
+            if (!lifts || lifts.length === 0) {
+                container.innerHTML = '<p style="text-align:center;color:#999;padding:20px;">Customer ini belum punya data unit lift.</p>';
+                document.getElementById('unitSummary').classList.add('hidden');
+                updateAutoTotal();
+                return;
+            }
+            var globalIdx = 0;
+            var html = '';
+            lifts.forEach(function(lift) {
+                var qty = lift.qty || 1;
+                var price = parseFloat(lift.price) || 0;
+                for (var u = 1; u <= qty; u++) {
+                    serviceUnits.push({ type: lift.type, price: price, unitNo: u, totalUnits: qty });
+                    var idx = globalIdx++;
+                    html += '<div class="unit-item">' +
+                        '<input type="checkbox" id="unit_' + idx + '" class="unit-checkbox" data-idx="' + idx + '" onchange="updateUnitSummary()">' +
+                        '<label for="unit_' + idx + '"><strong>' + (idx + 1) + '.</strong> ' + lift.type + ' - Unit ' + u + '/' + qty + '</label>' +
+                        '<span class="unit-price">Rp ' + price.toLocaleString('id-ID') + '</span>' +
+                    '</div>';
+                }
+            });
+            container.innerHTML = html;
+            document.getElementById('totalCount').textContent = serviceUnits.length;
+            document.getElementById('unitSummary').classList.remove('hidden');
+            updateUnitSummary();
+        }
+
+        function selectAllUnits() {
+            document.querySelectorAll('.unit-checkbox').forEach(function(cb){ cb.checked = true; });
+            updateUnitSummary();
+        }
+        function deselectAllUnits() {
+            document.querySelectorAll('.unit-checkbox').forEach(function(cb){ cb.checked = false; });
+            updateUnitSummary();
+        }
+        function updateUnitSummary() {
+            var checked = document.querySelectorAll('.unit-checkbox:checked');
+            document.getElementById('selectedCount').textContent = checked.length;
+            updateAutoTotal();
+        }
+        function updateAutoTotal() {
+            var checked = document.querySelectorAll('.unit-checkbox:checked');
+            var subtotal = 0;
+            checked.forEach(function(cb){
+                var idx = parseInt(cb.getAttribute('data-idx'));
+                if (serviceUnits[idx]) subtotal += serviceUnits[idx].price;
+            });
+            var ppn = Math.round(subtotal * 0.11);
+            var grandTotal = subtotal + ppn;
+            document.getElementById('subtotalAmount').textContent = 'Rp ' + subtotal.toLocaleString('id-ID');
+            document.getElementById('ppnAmount').textContent = 'Rp ' + ppn.toLocaleString('id-ID');
+            document.getElementById('grandTotalAmount').textContent = 'Rp ' + grandTotal.toLocaleString('id-ID');
+        }
+        function getSelectedUnits() {
+            var checked = document.querySelectorAll('.unit-checkbox:checked');
+            var selected = [];
+            checked.forEach(function(cb){
+                var idx = parseInt(cb.getAttribute('data-idx'));
+                if (serviceUnits[idx]) selected.push(serviceUnits[idx]);
+            });
+            return selected;
+        }
+
+        function generateTahunOptions() {
+            var select = document.getElementById('tahunFilter');
+            select.innerHTML = '';
+            var currentYear = new Date().getFullYear();
+            for (var y = 2026; y <= 2040; y++) {
+                var option = document.createElement('option');
+                option.value = y;
+                option.textContent = y;
+                if (y === currentYear) option.selected = true;
+                select.appendChild(option);
+            }
+        }
+
+        function gantiTahun() {
+            tahunAktif = parseInt(document.getElementById('tahunFilter').value);
+            loadData();
+        }
+
+        function loadData() {
+            database.ref('customers').once('value').then(function(snapshot) {
+                customers = [];
+                if (snapshot.exists()) {
+                    snapshot.forEach(function(child) { 
+                        customers.push({ id: child.key, ...child.val() }); 
+                    });
+                }
+                return database.ref('piutang/' + tahunAktif + '/data').once('value');
+            }).then(function(snapshot) {
+                piutangData = [];
+                if (snapshot.exists()) {
+                    snapshot.forEach(function(child) { 
+                        var item = child.val();
+                        var invNo = String(item.invoiceNo || '');
+                        if (invNo.indexOf('[object') === -1 && invNo.indexOf('undefined') === -1) {
+                            piutangData.push({ _key: child.key, ...item });
+                        }
+                    });
+                }
+                console.log('📊 Loaded piutang data:', piutangData.length, 'invoices untuk tahun', tahunAktif);
+                return database.ref('master_data/lift_types').once('value');
+            }).then(function(snapshot) {
+                knownLiftTypes = [];
+                if (snapshot.exists()) {
+                    snapshot.forEach(function(child) { 
+                        var val = child.val();
+                        if (val && typeof val === 'string') knownLiftTypes.push(val);
+                    });
+                }
+                console.log('📦 Loaded lift types:', knownLiftTypes);
+                if (knownLiftTypes.length === 0) {
+                    knownLiftTypes = ['P.15-CO105-15FL/15ST (MRL)', 'P.20-CO120-20FL/20ST (MRL)', 'P.10-CO80-10FL/10ST', 'P.25-CO150-25FL/25ST (MRL)'];
+                    knownLiftTypes.forEach(function(type) { database.ref('master_data/lift_types').push(type); });
+                }
+                return database.ref('master_data/service_prices').once('value');
+            }).then(function(snapshot) {
+                knownServicePrices = [];
+                if (snapshot.exists()) {
+                    snapshot.forEach(function(child) { var val = child.val(); if (val) knownServicePrices.push(val); });
+                }
+                updateStats();
+                renderTable();
+            }).catch(function(e) { console.error('Error load data:', e); renderTable(); });
+        }
+	
+        function showForm(isEditMode) {
+            if (!isEditMode && !requireAdminMaintenance()) return;
+            document.getElementById('formSection').classList.remove('hidden');
+            document.getElementById('listSection').classList.add('hidden');
+            if (!isEditMode) { document.getElementById('editIndex').value = '-1'; clearForm(); }
+        }
+
+        function editCustomer(id) {
+            if (!requireAdminMaintenance()) return;
+            var cust = customers.find(function(c) { return c.id === id; });
+            if (!cust) return;
+            var idx = customers.findIndex(function(c) { return c.id === id; });
+            document.getElementById('editIndex').value = idx;
+            document.getElementById('custName').value = cust.name || '';
+            document.getElementById('custAddress').value = cust.address || '';
+            document.getElementById('custCity').value = cust.city || '';
+            document.getElementById('custPhone').value = cust.phone || '';
+            document.getElementById('custPIC').value = cust.pic || '';
+            document.getElementById('custStatus').value = cust.status || 'Aktif';
+            document.getElementById('custRemarks').value = cust.remarks || '';
+            document.getElementById('liftContainer').innerHTML = '';
+            if (cust.lifts && cust.lifts.length > 0) {
+                cust.lifts.forEach(function(lift) { addLiftRow(lift.type, lift.price, lift.qty || 1); });
+            } else {
+                addLiftRow('', '');
+            }
+            showForm(true); 
+        }
+
+        function showList() {
+            document.getElementById('formSection').classList.add('hidden');
+            document.getElementById('listSection').classList.remove('hidden');
+            loadData();
+        }
+
+        function clearForm() {
+            document.getElementById('custName').value = '';
+            document.getElementById('custAddress').value = '';
+            document.getElementById('custCity').value = '';
+            document.getElementById('custPhone').value = '';
+            document.getElementById('custPIC').value = '';
+            document.getElementById('custStatus').value = 'Aktif';
+            document.getElementById('custRemarks').value = '';
+            document.getElementById('liftContainer').innerHTML = '';
+            addLiftRow('', '');
+        }
+
+        function simpanCustomer() {
+            if (!requireAdminMaintenance()) return;
+            var name = document.getElementById('custName').value.trim();
+            var address = document.getElementById('custAddress').value.trim();
+            var city = document.getElementById('custCity').value.trim();
+            var phone = document.getElementById('custPhone').value.trim();
+            var pic = document.getElementById('custPIC').value.trim();
+            var status = document.getElementById('custStatus').value;
+            var remarks = document.getElementById('custRemarks').value.trim();
+            var lifts = getLiftsData();
+            
+            if (!name || !address || !city || !phone) { alert('Mohon lengkapi field wajib (Nama, Alamat, Kota, Telepon)!'); return; }
+            if (lifts.length === 0) { alert('Mohon tambahkan minimal 1 data Unit Lift dan Harga Servis!'); return; }
+
+            var editIdx = parseInt(document.getElementById('editIndex').value);
+            var customerData = { name: name, address: address, city: city, phone: phone, pic: pic, lifts: lifts, status: status, remarks: remarks, updatedAt: new Date().toISOString() };
+
+            if (editIdx >= 0) {
+                var custId = customers[editIdx].id;
+                database.ref('customers/' + custId).update(customerData).then(function() { alert('✅ Data customer berhasil diupdate!'); showList(); }).catch(function(e) { alert('Error: ' + e.message); });
+            } else {
+                var newRef = database.ref('customers').push();
+                customerData.createdAt = new Date().toISOString();
+                newRef.set(customerData).then(function() {
+                    saveToMasterData(lifts);
+                    if (confirm('✅ Customer berhasil ditambah!\n\nApakah Anda ingin langsung membuat Invoice?')) {
+                        showList();
+                        setTimeout(function() { openModalPiutang(name, address); }, 500);
+                    } else {
+                        alert('✅ Customer berhasil ditambahkan!');
+                        showList();
+                    }
+                }).catch(function(e) { alert('Error: ' + e.message); });
+            }
+        }
+        
+        function saveToMasterData(lifts) {
+            lifts.forEach(function(lift) {
+                if (knownLiftTypes.indexOf(lift.type) === -1) {
+                    database.ref('master_data/lift_types').push(lift.type);
+                    knownLiftTypes.push(lift.type);
+                }
+                if (knownServicePrices.indexOf(lift.price) === -1) {
+                    database.ref('master_data/service_prices').push(lift.price);
+                    knownServicePrices.push(lift.price);
+                }
+            });
+        }
+
+        function deleteCustomer(id) {
+            if (!requireAdminMaintenance()) return;
+            if (confirm('Yakin ingin menghapus customer ini?')) {
+                database.ref('customers/' + id).remove().then(function() { alert('✅ Customer berhasil dihapus!'); loadData(); }).catch(function(e) { alert('Error: ' + e.message); });
+            }
+        }
+
+        function openModalPiutang(custName, custAddress) {
+            if (!requireAdminMaintenance()) return;
+            document.getElementById('piutangCustName').value = custName;
+            document.getElementById('piutangCustAddress').value = custAddress;
+            document.getElementById('piutangCustDisplay').value = custName;
+            var cust = customers.find(function(c) { return c.name === custName; });
+            if (cust && cust.lifts) renderUnitChecklist(cust.lifts);
+            else renderUnitChecklist([]);
+            document.getElementById('modalPiutang').classList.add('active');
+        }
+
+        function closeModalPiutang() { document.getElementById('modalPiutang').classList.remove('active'); }
+
+        function simpanPiutang() {
+            if (!requireAdminMaintenance()) return;
+            var custName = document.getElementById('piutangCustName').value.trim();
+            var custAddress = document.getElementById('piutangCustAddress').value.trim();
+            var invoiceType = document.getElementById('piutangType').value;
+            var today = new Date().toISOString().split('T')[0];
+            var selectedUnits = getSelectedUnits();
+
+            if (!custName) { alert('Customer harus dipilih!'); return; }
+            if (selectedUnits.length === 0) { 
+                alert('Pilih minimal 1 unit yang diservis!'); 
+                return; 
+            }
+
+            var subtotal = 0;
+            var unitDetails = [];
+            selectedUnits.forEach(function(unit){
+                subtotal += unit.price;
+                unitDetails.push(unit.type + ' (Rp ' + parseInt(unit.price).toLocaleString('id-ID') + ')');
+            });
+            
+            var ppn = Math.round(subtotal * 0.11);
+            var totalAmount = subtotal + ppn;
+
+            var year = tahunAktif;
+            showLoading('Membuat invoice...');
+
+            var invoiceNo = '';
+
+            firebase.database().ref('piutang/' + year + '/data').once('value', function(snapshot) {
+                var maxNum = 0;
+                if (snapshot.exists()) {
+                    snapshot.forEach(function(child) {
+                        var data = child.val();
+                        var invNo = String(data.invoiceNo || '');
+                        var match = invNo.match(new RegExp('^' + invoiceType + '-(\\d+)-' + year + '$'));
+                        if (match) {
+                            var num = parseInt(match[1], 10);
+                            if (num > maxNum) maxNum = num;
+                        }
+                        if (data.paymentHistory && Array.isArray(data.paymentHistory)) {
+                            data.paymentHistory.forEach(function(ph) {
+                                if (ph && ph.no) {
+                                    var phMatch = String(ph.no).match(new RegExp('^' + invoiceType + '-(\\d+)-' + year + '$'));
+                                    if (phMatch) {
+                                        var phNum = parseInt(phMatch[1], 10);
+                                        if (phNum > maxNum) maxNum = phNum;
+                                    }
+                                }
+                            });
+                        }
+                    });
+                }
+                
+                var newNum = maxNum + 1;
+                invoiceNo = invoiceType + '-' + String(newNum).padStart(4, '0') + '-' + year;
+                
+                var newItem = {
+                    invoiceNo: invoiceNo, 
+                    invoiceType: invoiceType, 
+                    custName: custName, 
+                    custAddress: custAddress,
+                    fakturPajak: '', 
+                    subtotal: subtotal,
+                    ppn: ppn,
+                    total: totalAmount, 
+                    paidAmount: 0, 
+                    remainingAmount: totalAmount,
+                    transDate: today, 
+                    dueDate: today, 
+                    description: 'Service ' + selectedUnits.length + ' unit: ' + unitDetails.join(', '), 
+                    status: 'Belum Lunas',
+                    servicedUnits: selectedUnits,
+                    paymentHistory: [], 
+                    timestamp: Date.now()
+                };
+                
+                return firebase.database().ref('piutang/' + year + '/data').push(newItem);
+            }).then(function() {
+                hideLoading();
+                alert('✅ Berhasil!\n\nInvoice: ' + invoiceNo + '\nSubtotal: Rp ' + subtotal.toLocaleString('id-ID') + '\nPPN 11%: Rp ' + ppn.toLocaleString('id-ID') + '\nTotal: Rp ' + totalAmount.toLocaleString('id-ID'));
+                closeModalPiutang();
+                loadData();
+            }).catch(function(e) {
+                hideLoading();
+                alert('❌ Error: ' + e.message);
+            });
+        }
+
+        function renderTable() {
+            var tbody = document.getElementById('tableBody');
+            if (!tbody) return;
+            if (customers.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; padding: 30px;">Belum ada data customer</td></tr>';
+                return;
+            }
+            tbody.innerHTML = '';
+            
+            customers.forEach(function(cust, i) {
+                var customerInvoices = [];
+                var totalTagihan = 0, sisaPiutang = 0, jumlahInvoice = 0;
+                
+                if (piutangData && piutangData.length > 0) {
+                    piutangData.forEach(function(inv) {
+                        if (inv.custName === cust.name && (parseFloat(inv.total) || 0) > 0) {
+                            customerInvoices.push(inv);
+                            totalTagihan += parseFloat(inv.total) || 0;
+                            sisaPiutang += parseFloat(inv.remainingAmount) || ((parseFloat(inv.total) || 0) - (parseFloat(inv.paidAmount) || 0));
+                            jumlahInvoice++;
+                        }
+                    });
+                }
+                
+                var statusClass = (cust.status === 'Aktif') ? 'badge-aktif' : 'badge-nonaktif';
+                var safeName = (cust.name || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                var safeAddress = (cust.address || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                
+                var totalUnits = 0;
+                if (cust.lifts && cust.lifts.length > 0) {
+                    cust.lifts.forEach(function(l) { totalUnits += (l.qty || 1); });
+                }
+                var unitCount = totalUnits + ' Unit';
+                
+                var invoiceCountText = (jumlahInvoice > 0) ? '<br><small style="color:#666;">(' + jumlahInvoice + ' invoice)</small>' : '';
+                var custNameHtml = '<strong style="color: #1976d2; cursor: pointer; text-decoration: underline;" onclick="showCustomerDetail(\'' + safeName + '\')" title="Klik untuk lihat rincian invoice">' + cust.name + '</strong>' + invoiceCountText;
+                
+                // ✅ TOMBOL INVOICE: HANYA ADMIN MAINTENANCE
+                var invoiceBtn = isAdminMaintenance 
+                    ? '<button class="btn btn-orange btn-sm admin-only" onclick="openModalPiutang(\'' + safeName + '\', \'' + safeAddress + '\')" title="Buat Invoice">💰 Invoice</button> '
+                    : '';
+                
+                // ✅ TOMBOL EDIT & DELETE: HANYA ADMIN MAINTENANCE
+                var editBtn = isAdminMaintenance
+                    ? '<button class="btn btn-green btn-sm admin-only" onclick="editCustomer(\'' + cust.id + '\')" title="Edit">✏️</button> '
+                    : '';
+                var deleteBtn = isAdminMaintenance
+                    ? '<button class="btn btn-red btn-sm admin-only" onclick="deleteCustomer(\'' + cust.id + '\')" title="Hapus">🗑️</button>'
+                    : '';
+
+                tbody.innerHTML += '<tr>' +
+                    '<td>' + (i+1) + '</td>' +
+                    '<td>' + custNameHtml + '</td>' +
+                    '<td>' + (cust.city || '-') + '</td>' +
+                    '<td><span class="badge badge-unit">' + unitCount + '</span></td>' +
+                    '<td style="font-weight: bold;">Rp ' + totalTagihan.toLocaleString('id-ID') + '</td>' +
+                    '<td style="color: ' + (sisaPiutang > 0 ? '#f44336' : '#4CAF50') + '; font-weight: bold;">Rp ' + sisaPiutang.toLocaleString('id-ID') + '</td>' +
+                    '<td><span class="badge ' + statusClass + '">' + (cust.status || 'Aktif') + '</span></td>' +
+                    '<td style="white-space: nowrap;">' +
+                        invoiceBtn +
+                        editBtn +
+                        deleteBtn +
+                    '</td></tr>';
+            });
+        }
+
+        function updateStats() {
+            document.getElementById('totalCustomer').textContent = customers.length;
+            var activeInvoices = piutangData.filter(function(p) { return (parseFloat(p.total) || 0) > 0; });
+            document.getElementById('totalPiutang').textContent = activeInvoices.length;
+            document.getElementById('totalBelumLunas').textContent = activeInvoices.filter(function(p) { return p.status !== 'Lunas'; }).length;
+        }
+
+        function searchCustomer() {
+            var input = document.getElementById('searchInput').value.toLowerCase();
+            var rows = document.getElementById('tableBody').getElementsByTagName('tr');
+            for (var i = 0; i < rows.length; i++) {
+                var cells = rows[i].getElementsByTagName('td');
+                var found = false;
+                for (var j = 0; j < cells.length; j++) {
+                    if (cells[j] && cells[j].innerText.toLowerCase().indexOf(input) > -1) { found = true; break; }
+                }
+                rows[i].style.display = found ? '' : 'none';
+            }
+        }
+
+        function showCustomerDetail(custName) {
+            var cust = customers.find(function(c) { return c.name === custName; });
+            if (!cust) { alert('Customer tidak ditemukan!'); return; }
+            
+            var customerInvoices = [];
+            var totalTagihan = 0, totalDibayar = 0, totalSisa = 0;
+            
+            if (piutangData && piutangData.length > 0) {
+                piutangData.forEach(function(inv) {
+                    if (inv.custName === custName && (parseFloat(inv.total) || 0) > 0) {
+                        customerInvoices.push(inv);
+                        var invTotal = parseFloat(inv.total) || 0;
+                        var invPaid = parseFloat(inv.paidAmount) || 0;
+                        var invRemaining = invTotal - invPaid;
+                        if (invRemaining < 0) invRemaining = 0;
+                        
+                        totalTagihan += invTotal;
+                        totalDibayar += invPaid;
+                        totalSisa += invRemaining;
+                    }
+                });
+            }
+            
+            customerInvoices.sort(function(a, b) {
+                return (a.invoiceNo || '').localeCompare(b.invoiceNo || '');
+            });
+            
+            var html = '<div style="padding: 20px;">';
+            html += '<h3 style="color: #2E7D32; margin-bottom: 20px; border-bottom: 2px solid #2E7D32; padding-bottom: 10px;">📋 Rincian Invoice - ' + custName + '</h3>';
+            
+            html += '<div style="background: #f5f5f5; padding: 15px; border-radius: 8px; margin-bottom: 20px;">';
+            html += '<p><strong>Nama:</strong> ' + custName + '</p>';
+            html += '<p><strong>Alamat:</strong> ' + (cust.address || '-') + '</p>';
+            html += '<p><strong>Kota:</strong> ' + (cust.city || '-') + '</p>';
+            html += '<p><strong>Telepon:</strong> ' + (cust.phone || '-') + '</p>';
+            html += '<p><strong>PIC:</strong> ' + (cust.pic || '-') + '</p>';
+            html += '</div>';
+            
+            if (customerInvoices.length === 0) {
+                html += '<div style="background: #fff3cd; padding: 20px; border-radius: 8px; text-align: center; color: #856404;">';
+                html += '<i class="fas fa-inbox" style="font-size: 48px; margin-bottom: 10px;"></i>';
+                html += '<p style="margin: 0;">Belum ada invoice untuk customer ini.</p>';
+                html += '</div>';
+            } else {
+                customerInvoices.forEach(function(inv) {
+                    var invTotal = parseFloat(inv.total) || 0;
+                    var invPaid = parseFloat(inv.paidAmount) || 0;
+                    var invRemaining = invTotal - invPaid;
+                    if (invRemaining < 0) invRemaining = 0;
+                    var isLunas = inv.status === 'Lunas';
+                    
+                    var periode = '-';
+                    if (inv.paymentHistory && inv.paymentHistory.length > 0) {
+                        periode = inv.paymentHistory[0].periode || '-';
+                    }
+                    
+                    var borderColor = isLunas ? '#2E7D32' : '#ff9800';
+                    var bgColor = isLunas ? '#e8f5e9' : '#fff3e0';
+                    
+                    html += '<div style="border: 2px solid ' + borderColor + '; border-radius: 8px; padding: 15px; margin: 15px 0; background: ' + bgColor + '; position: relative;">';
+                    
+                    // ✅ TOMBOL HAPUS: HANYA ADMIN MAINTENANCE
+                    if (isAdminMaintenance) {
+                        html += '<button onclick="hapusInvoiceDariDetail(\'' + (inv.invoiceNo || '').replace(/'/g, "\\'") + '\', \'' + inv._key + '\')" style="position: absolute; top: 10px; right: 10px; background: #f44336; color: white; border: none; border-radius: 50%; width: 30px; height: 30px; cursor: pointer; font-size: 14px;" title="Hapus Invoice"><i class="fas fa-trash"></i></button>';
+                    }
+                    
+                    html += '<h4 style="color: #2E7D32; margin-bottom: 10px; padding-right: 40px;">' + (inv.invoiceNo || '-') + '</h4>';
+                    html += '<p><strong>Total Tagihan:</strong> Rp ' + invTotal.toLocaleString('id-ID') + '</p>';
+                    html += '<p><strong>Sudah Dibayar:</strong> Rp ' + invPaid.toLocaleString('id-ID') + '</p>';
+                    html += '<p><strong>Sisa:</strong> Rp ' + invRemaining.toLocaleString('id-ID') + '</p>';
+                    html += '<p><strong>Periode:</strong> ' + periode + '</p>';
+                    html += '<p><strong>Status:</strong> <span style="font-weight: bold; color: ' + (isLunas ? '#2E7D32' : '#f44336') + ';">' + (isLunas ? 'Lunas ✅' : 'Belum Lunas ⏳') + '</span></p>';
+                    
+                    if (inv.description) {
+                        html += '<p style="margin-top: 10px; font-size: 12px; color: #666;"><strong>Keterangan:</strong><br>' + inv.description + '</p>';
+                    }
+                    
+                    html += '</div>';
+                });
+            }
+            
+            html += '<hr style="margin: 20px 0;">';
+            html += '<div style="background: #e8f5e9; padding: 15px; border-radius: 8px;">';
+            html += '<h4 style="color: #2E7D32; margin-bottom: 10px;">📊 Ringkasan Total</h4>';
+            html += '<p><strong>Total Tagihan:</strong> Rp ' + totalTagihan.toLocaleString('id-ID') + '</p>';
+            html += '<p><strong>Total Sudah Dibayar:</strong> Rp ' + totalDibayar.toLocaleString('id-ID') + '</p>';
+            html += '<p><strong>Sisa Piutang:</strong> <span style="color: #f44336; font-weight: bold;">Rp ' + totalSisa.toLocaleString('id-ID') + '</span></p>';
+            html += '<p><strong>Jumlah Invoice:</strong> ' + customerInvoices.length + ' invoice</p>';
+            html += '</div>';
+            
+            html += '<div style="margin-top: 20px; text-align: right;">';
+            html += '<button class="btn btn-red" onclick="closeCustomerDetail()" style="padding: 10px 20px;">✕ Tutup</button>';
+            html += '</div>';
+            html += '</div>';
+            
+            if (!document.getElementById('modalCustomerDetail')) {
+                var modal = document.createElement('div');
+                modal.id = 'modalCustomerDetail';
+                modal.className = 'modal-overlay';
+                modal.innerHTML = '<div class="modal-content" style="max-width: 700px;"><div class="modal-header"><h3>Detail Customer</h3><button class="close-btn" onclick="closeCustomerDetail()">×</button></div><div id="modalCustomerDetailContent"></div></div>';
+                document.body.appendChild(modal);
+            }
+            
+            document.getElementById('modalCustomerDetailContent').innerHTML = html;
+            document.getElementById('modalCustomerDetail').classList.add('active');
+        }
+
+        function hapusInvoiceDariDetail(invoiceNo, invoiceId) {
+            if (!requireAdminMaintenance()) return;
+            if (!confirm('⚠️ Yakin ingin menghapus invoice ' + invoiceNo + '?\n\nData akan dihapus permanen dari database!')) return;
+            
+            showLoading('Menghapus invoice...');
+            
+            firebase.database().ref('piutang/' + tahunAktif + '/data/' + invoiceId).remove().then(function() {
+                hideLoading();
+                alert('✅ Invoice ' + invoiceNo + ' berhasil dihapus!');
+                closeCustomerDetail();
+                loadData();
+            }).catch(function(e) {
+                hideLoading();
+                alert('❌ Gagal: ' + e.message);
+            });
+        }
+
+        function closeCustomerDetail() {
+            document.getElementById('modalCustomerDetail').classList.remove('active');
+        }
+
+        window.onload = function() {
+            checkRole();  // ✅ CEK ROLE DULU
+            generateTahunOptions();
+            loadData();
+            showList();
+        };
+    </script>
+</body>
+</html>

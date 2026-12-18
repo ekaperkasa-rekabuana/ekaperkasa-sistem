@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laporan PO Masuk - PT. EKAPERKASA REKABUANA</title>
+    <script src="auth-helper.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        body { background-color: #1e293b; color: #f8fafc; font-family: 'Segoe UI', sans-serif; }
+        .card-dark { background-color: #0f172a; border: 1px solid #334155; }
+        .input-dark { background-color: #1e293b; border: 1px solid #475569; color: white; }
+        .input-dark:focus { border-color: #3b82f6; outline: none; }
+        .table-container::-webkit-scrollbar { height: 8px; }
+        .table-container::-webkit-scrollbar-track { background: #1e293b; }
+        .table-container::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+            <div>
+                <h1 class="text-2xl font-bold flex items-center gap-2">
+                    <i class="fas fa-file-invoice-dollar text-blue-500"></i> Laporan PO Masuk
+                </h1>
+                <p class="text-slate-400 text-sm mt-1">Data purchase order terintegrasi Cloud & Piutang</p>
+            </div>
+            <div class="flex gap-2">
+                <a href="dashboard.html" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-600 text-sm font-medium transition flex items-center gap-2">
+                    <i class="fas fa-home"></i> Home
+                </a>
+                               <button onclick="exportToExcel()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 rounded-lg text-sm font-medium transition flex items-center gap-2">
+                    <i class="fas fa-file-excel"></i> Ekspor
+                </button>
+                <button onclick="openModal()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg text-sm font-medium transition flex items-center gap-2">
+                    <i class="fas fa-plus"></i> Tambah
+                </button>
+            </div>
+        </div>
+
+        <div class="mb-6">
+            <input type="text" id="searchInput" onkeyup="filterTable()" placeholder="Cari No PO, Proyek, atau Sparepart..." 
+                   class="w-full px-4 py-3 rounded-lg input-dark placeholder-slate-500">
+        </div>
+
+        <div class="card-dark rounded-xl overflow-hidden shadow-lg">
+            <div class="overflow-x-auto table-container">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-800 text-slate-300 text-xs uppercase tracking-wider">
+                            <th class="p-4 font-semibold">No PO</th>
+                            <th class="p-4 font-semibold">Tgl PO</th>
+                            <th class="p-4 font-semibold">Proyek</th>
+                            <th class="p-4 font-semibold">Spare Part</th>
+                            <th class="p-4 font-semibold">No. BPB</th>
+                            <th class="p-4 font-semibold text-right">Harga</th>
+                            <th class="p-4 font-semibold text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="poTableBody" class="divide-y divide-slate-700 text-sm">
+                        <tr>
+                            <td colspan="7" class="p-8 text-center text-slate-500">
+                                <i class="fas fa-spinner fa-spin mr-2"></i> Memuat data dari server...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div id="emptyState" class="hidden p-8 text-center text-slate-500">
+                <i class="fas fa-inbox text-4xl mb-3 opacity-50"></i>
+                <p>Belum ada data Purchase Order.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="poModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center z-50 p-4 backdrop-blur-sm">
+        <div class="bg-slate-800 rounded-xl w-full max-w-lg border border-slate-600 shadow-2xl transform transition-all scale-100">
+            <div class="p-6 border-b border-slate-700 flex justify-between items-center">
+                <h3 class="text-lg font-bold text-white" id="modalTitle">Tambah PO Masuk</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-white"><i class="fas fa-times"></i></button>
+            </div>
+            
+            <form id="poForm" onsubmit="savePO(event)" class="p-6 space-y-4">
+                <input type="hidden" id="editId">
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1 uppercase">No. PO</label>
+                        <input type="text" id="noPo" required class="w-full px-3 py-2 rounded-lg input-dark">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1 uppercase">Tanggal PO</label>
+                        <input type="date" id="tglPo" required class="w-full px-3 py-2 rounded-lg input-dark">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1 uppercase">Nama Proyek</label>
+                    <input type="text" id="proyek" required class="w-full px-3 py-2 rounded-lg input-dark" placeholder="Contoh: Cambridge Tower">
+                </div>
+
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1 uppercase">Spare Part / Deskripsi</label>
+                    <input type="text" id="sparepart" required class="w-full px-3 py-2 rounded-lg input-dark" placeholder="Contoh: Sangkar Mesin, Kabel Control">
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1 uppercase">No. BPB</label>
+                        <input type="text" id="noBpb" class="w-full px-3 py-2 rounded-lg input-dark" placeholder="Opsional">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-400 mb-1 uppercase">Harga (Rp)</label>
+                        <input type="number" id="harga" required class="w-full px-3 py-2 rounded-lg input-dark" placeholder="0">
+                    </div>
+                </div>
+
+                <div class="pt-4 flex justify-end gap-3">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm font-medium transition">Batal</button>
+                    <button type="submit" id="btnSave" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-sm font-medium transition flex items-center gap-2">
+                        <i class="fas fa-save"></i> Simpan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyA5BtvR1HQOgi4ZttTNflF8BRfxxL0klB0",
+  authDomain: "sistem-piutang-epr-52934.firebaseapp.com",
+  databaseURL: "https://sistem-piutang-epr-52934-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "sistem-piutang-epr-52934",
+  storageBucket: "sistem-piutang-epr-52934.firebasestorage.app",
+  messagingSenderId: "1087925532487",
+  appId: "1:1087925532487:web:a2f89cc91b17a9596a7e62"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+let allData = []; 
+
+window.onload = function() {
+    console.log('🔄 Memulai load data...');
+    loadPOData();
+};
+
+function loadPOData() {
+    const tbody = document.getElementById('poTableBody');
+    const emptyState = document.getElementById('emptyState');
+
+    console.log('📡 Connecting to Firebase...');
+    
+    db.ref('po_masuk').orderByChild('timestamp').on('value', snapshot => {
+        console.log('📦 Data snapshot received:', snapshot.size);
+        
+        tbody.innerHTML = '';
+        allData = [];
+        
+        if (snapshot.exists()) {
+            snapshot.forEach(child => {
+                const data = child.val();
+                data.id = child.key;
+                allData.push(data);
+                console.log('✅ Loaded:', data.noPo, data.proyek);
+            });
+
+            console.log('📊 Total data:', allData.length);
+            allData.sort((a, b) => b.timestamp - a.timestamp);
+
+            if (allData.length === 0) {
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                renderTable(allData);
+            }
+        } else {
+            console.log('⚠️ Tidak ada data di database');
+            emptyState.classList.remove('hidden');
+            tbody.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-slate-500">Belum ada data. Klik tombol "Tambah" untuk menambah data.</td></tr>';
+        }
+    }, error => {
+        console.error('❌ Error loading data:', error);
+        tbody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-red-400">Gagal memuat: ${error.message}</td></tr>`;
+    });
+}
+
+function renderTable(data) {
+    const tbody = document.getElementById('poTableBody');
+    tbody.innerHTML = '';
+
+    if (!data || data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="p-8 text-center text-slate-500">Tidak ada data untuk ditampilkan</td></tr>';
+        return;
+    }
+
+    data.forEach(item => {
+        let invoiceNo = item.invoiceNo || '-';
+        if (invoiceNo && (invoiceNo.includes('[object') || invoiceNo.includes('undefined'))) {
+            invoiceNo = '️ RUSAK';
+        }
+        
+        const sudahPiutang = item.sudahPiutang === true;
+        const invoiceDisplay = item.piutangInvoice ? item.piutangInvoice : 'Belum Dibuat';
+        
+        const piutangBtn = sudahPiutang 
+            ? `<span class="inline-flex items-center gap-1 text-xs bg-emerald-500/20 text-emerald-400 px-2 py-1.5 rounded border border-emerald-500/30 cursor-default">
+                 <i class="fas fa-check-circle"></i> ${invoiceDisplay}
+               </span>`
+            : `<button onclick='buatPiutang("${item.id}", "${item.noPo || 'Tanpa No'}", "${item.proyek}", "${item.sparepart}", "${item.harga}", "${item.tglPo}")' 
+                class="text-emerald-400 hover:text-emerald-300 mx-1 p-2 rounded hover:bg-emerald-500/10 transition" title="Masukkan ke Piutang">
+                <i class="fas fa-file-invoice-dollar"></i>
+               </button>`;
+
+        const row = `
+        <tr class="hover:bg-slate-800/50 transition">
+            <td class="p-4 font-mono text-blue-400 font-bold">${item.noPo || '-'}</td>
+            <td class="p-4 text-slate-300">${item.tglPo || '-'}</td>
+            <td class="p-4 text-white font-medium">${item.proyek || '-'}</td>
+            <td class="p-4 text-slate-300">${item.sparepart || '-'}</td>
+            <td class="p-4 text-slate-400 font-mono">${item.noBpb || '-'}</td>
+            <td class="p-4 text-right font-bold text-emerald-400">Rp ${parseInt(item.harga || 0).toLocaleString('id-ID')}</td>
+            <td class="p-4 text-center flex justify-center items-center gap-1">
+                ${piutangBtn}
+                <button onclick='editPO("${item.id}")' class="text-blue-400 hover:text-blue-300 mx-1 p-2 rounded hover:bg-blue-500/10 transition" title="Edit"><i class="fas fa-edit"></i></button>
+                <button onclick='deletePO("${item.id}", "${item.noPo || 'Data'}")' class="text-red-400 hover:text-red-300 mx-1 p-2 rounded hover:bg-red-500/10 transition" title="Hapus"><i class="fas fa-trash"></i></button>
+            </td>
+        </tr>`;
+        tbody.innerHTML += row;
+    });
+}
+
+function buatPiutang(id, noPo, proyek, sparepart, harga, tglPo) {
+    const hargaNum = parseFloat(harga) || 0;
+    if (hargaNum <= 0) { alert("Harga tidak valid!"); return; }
+
+    db.ref('po_masuk/' + id).once('value').then(snapshot => {
+        const poData = snapshot.val();
+        if (poData && poData.sudahPiutang === true) {
+            alert('⚠️ PO ini SUDAH diproses!\nInvoice: ' + (poData.piutangInvoice || '-'));
+            return;
+        }
+
+        if (!confirm(`Masukkan PO ke Piutang?\n\nNo PO: ${noPo}\nProyek: ${proyek}\nTotal: Rp ${hargaNum.toLocaleString('id-ID')}`)) {
+            return;
+        }
+
+        const btn = event.target.closest('button');
+        const originalHtml = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        btn.disabled = true;
+
+        const currentYear = new Date().getFullYear();
+        const invoiceType = 'PM';
+        let invoiceNo = '';
+
+        db.ref('piutang/data').once('value').then(snapshot => {
+            let maxNum = 0;
+            
+            if (snapshot.exists()) {
+                snapshot.forEach(child => {
+                    const invNo = String(child.val().invoiceNo || '');
+                    const match = invNo.match(new RegExp('^' + invoiceType + '-(\\d+)-' + currentYear + '$'));
+                    if (match) {
+                        const num = parseInt(match[1], 10);
+                        if (!isNaN(num) && num > maxNum) maxNum = num;
+                    }
+                });
+            }
+            
+            const newNum = maxNum + 1;
+            invoiceNo = `PM-${String(newNum).padStart(4, '0')}-${currentYear}`;
+
+            const piutangData = {
+                invoiceNo: invoiceNo,
+                invoiceType: invoiceType,
+                custName: proyek,
+                custAddress: "-",
+                fakturPajak: "",
+                total: hargaNum,
+                paidAmount: 0,
+                remainingAmount: hargaNum,
+                transDate: tglPo,
+                dueDate: tglPo,
+                description: `Pembelian Sparepart: ${sparepart} (Ref PO: ${noPo})`,
+                status: "Belum Lunas",
+                paymentHistory: [],
+                poId: id,
+                timestamp: Date.now()
+            };
+
+            return db.ref('piutang/data').push(piutangData);
+        }).then(() => {
+            return db.ref('po_masuk/' + id).update({
+                sudahPiutang: true,
+                piutangInvoice: invoiceNo
+            });
+        }).then(() => {
+            alert(`✅ BERHASIL!\nInvoice: ${invoiceNo}`);
+            loadPOData();
+        }).catch(err => {
+            alert("❌ Gagal: " + err.message);
+        }).finally(() => {
+            btn.innerHTML = originalHtml;
+            btn.disabled = false;
+        });
+    });
+}
+function openModal(isEdit = false) {
+    document.getElementById('poModal').classList.remove('hidden');
+    document.getElementById('poModal').classList.add('flex');
+    document.getElementById('modalTitle').innerText = isEdit ? 'Edit Data PO' : 'Tambah PO Masuk';
+    
+    if (!isEdit) {
+        document.getElementById('poForm').reset();
+        document.getElementById('editId').value = '';
+        document.getElementById('tglPo').valueAsDate = new Date();
+    }
+}
+
+function closeModal() {
+    document.getElementById('poModal').classList.add('hidden');
+    document.getElementById('poModal').classList.remove('flex');
+}
+
+function savePO(e) {
+    e.preventDefault();
+    
+    const id = document.getElementById('editId').value;
+    const btn = document.getElementById('btnSave');
+    const originalText = btn.innerHTML;
+    
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyimpan...';
+
+    const data = {
+        noPo: document.getElementById('noPo').value.trim(),
+        tglPo: document.getElementById('tglPo').value,
+        proyek: document.getElementById('proyek').value.trim(),
+        sparepart: document.getElementById('sparepart').value.trim(),
+        noBpb: document.getElementById('noBpb').value.trim(),
+        harga: document.getElementById('harga').value,
+        timestamp: Date.now()
+    };
+
+    console.log('💾 Saving data:', data);
+
+    if (id) {
+        db.ref('po_masuk/' + id).update(data)
+        .then(() => {
+            console.log('✅ Data updated');
+            closeModal();
+        })
+        .catch(err => alert("Gagal update: " + err.message))
+        .finally(() => { btn.disabled = false; btn.innerHTML = originalText; });
+    } else {
+        db.ref('po_masuk').push(data)
+        .then(() => {
+            console.log('✅ Data saved');
+            closeModal();
+        })
+        .catch(err => alert("Gagal simpan: " + err.message))
+        .finally(() => { btn.disabled = false; btn.innerHTML = originalText; });
+    }
+}
+
+function editPO(id) {
+    const item = allData.find(d => d.id === id);
+    if (!item) return;
+
+    openModal(true);
+    document.getElementById('editId').value = item.id;
+    document.getElementById('noPo').value = item.noPo || '';
+    document.getElementById('tglPo').value = item.tglPo || '';
+    document.getElementById('proyek').value = item.proyek || '';
+    document.getElementById('sparepart').value = item.sparepart || '';
+    document.getElementById('noBpb').value = item.noBpb || '';
+    document.getElementById('harga').value = item.harga || '';
+}
+
+function deletePO(id, noPo) {
+    if (confirm(`Hapus data PO ${noPo}?`)) {
+        db.ref('po_masuk/' + id).remove()
+        .then(() => console.log('✅ Data deleted'))
+        .catch(err => alert("Gagal hapus: " + err.message));
+    }
+}
+
+function filterTable() {
+    const keyword = document.getElementById('searchInput').value.toLowerCase();
+    const filtered = allData.filter(item => 
+        (item.noPo && item.noPo.toLowerCase().includes(keyword)) ||
+        (item.proyek && item.proyek.toLowerCase().includes(keyword)) ||
+        (item.sparepart && item.sparepart.toLowerCase().includes(keyword)) ||
+        (item.noBpb && item.noBpb.toLowerCase().includes(keyword))
+    );
+    renderTable(filtered);
+}
+
+function exportToExcel() {
+    if (allData.length === 0) { alert("Tidak ada data!"); return; }
+    
+    const excelData = allData.map(item => ({
+        "No PO": item.noPo || '-',
+        "Tanggal": item.tglPo || '-',
+        "Proyek": item.proyek || '-',
+        "Spare Part": item.sparepart || '-',
+        "No BPB": item.noBpb || '-',
+        "Harga": parseInt(item.harga || 0),
+        "No. Invoice Piutang": item.piutangInvoice || 'Belum Dibuat'
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(excelData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "PO Masuk");
+    XLSX.writeFile(wb, `Laporan_PO_Masuk_${new Date().toISOString().split('T')[0]}.xlsx`);
+}
+</script>
+</body>
+</html>

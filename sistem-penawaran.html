@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PENAWARAN & KONTRAK UNIT LIFT - PT. EKAPERKASA REKABUANA</title>
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    
+    <!-- SheetJS for Excel Export -->
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .table-row { transition: all 0.2s ease; }
+        .table-row:hover { background: #f8fafc; }
+        .badge-kontrak { background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%); color: #166534; }
+        .badge-belum { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%); color: #92400e; }
+        .badge-ditolak { background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%); color: #991b1b; }
+        .gradient-blue { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .gradient-green { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); }
+        .spinner { border: 3px solid #f3f4f6; border-top: 3px solid #667eea; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b border-slate-200 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex justify-between items-center flex-wrap gap-3">
+                <div class="flex items-center gap-4">
+                    <div class="gradient-blue text-white p-3 rounded-xl shadow-lg">
+                        <i class="fas fa-file-contract text-2xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl font-bold text-slate-800">PENAWARAN & KONTRAK UNIT LIFT</h1>
+                        <p class="text-sm text-slate-500">Kelola penawaran, kontrak, dan sinkronisasi piutang</p>
+                    </div>
+                </div>
+                <div class="flex gap-3 flex-wrap">
+                    <a href="dashboard.html" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition flex items-center gap-2 font-medium">
+                        <i class="fas fa-home"></i> Home
+                    </a>
+                    <a href="sistem-piutang.html" class="px-4 py-2 bg-indigo-100 hover:bg-indigo-200 text-indigo-700 rounded-lg transition flex items-center gap-2 font-medium border border-indigo-200">
+                        <i class="fas fa-money-bill-wave"></i>
+                        <span class="hidden sm:inline">Sistem Piutang</span>
+                    </a>
+                    <button onclick="openExportModal()" class="px-4 py-2 gradient-green hover:opacity-90 text-white rounded-lg transition flex items-center gap-2 font-medium shadow-lg">
+                        <i class="fas fa-file-excel"></i>
+                        <span class="hidden sm:inline">Export Excel</span>
+                    </button>
+                    <button id="btnTambahBaru" onclick="openModal()" class="px-4 py-2 gradient-blue hover:opacity-90 text-white rounded-lg transition flex items-center gap-2 font-medium shadow-lg">
+                        <i class="fas fa-plus"></i> Penawaran Baru
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- User Info -->
+        <div class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl p-4 mb-6 flex justify-between items-center fade-in">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
+                    <i class="fas fa-user text-xl"></i>
+                </div>
+                <div>
+                    <p class="text-sm opacity-90">Login sebagai</p>
+                    <p class="font-bold" id="currentUserDisplay">Loading...</p>
+                </div>
+            </div>
+            <div id="roleBadge" class="px-3 py-1 bg-yellow-400 text-yellow-900 rounded-full text-xs font-bold">
+                <i class="fas fa-crown mr-1"></i>LOADING
+            </div>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 fade-in">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="bg-blue-100 text-blue-600 p-3 rounded-xl"><i class="fas fa-file-contract text-xl"></i></div>
+                </div>
+                <p class="text-sm text-slate-500 mb-1">Total Penawaran</p>
+                <h3 class="text-3xl font-bold text-slate-800" id="statTotal">0</h3>
+            </div>
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 fade-in">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="bg-green-100 text-green-600 p-3 rounded-xl"><i class="fas fa-check-circle text-xl"></i></div>
+                </div>
+                <p class="text-sm text-slate-500 mb-1">Sudah Kontrak</p>
+                <h3 class="text-3xl font-bold text-slate-800" id="statKontrak">0</h3>
+            </div>
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 fade-in">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="bg-amber-100 text-amber-600 p-3 rounded-xl"><i class="fas fa-clock text-xl"></i></div>
+                </div>
+                <p class="text-sm text-slate-500 mb-1">Belum Kontrak</p>
+                <h3 class="text-3xl font-bold text-slate-800" id="statBelum">0</h3>
+            </div>
+            <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 fade-in">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="bg-purple-100 text-purple-600 p-3 rounded-xl"><i class="fas fa-money-bill-wave text-xl"></i></div>
+                </div>
+                <p class="text-sm text-slate-500 mb-1">Total Nilai Kontrak</p>
+                <h3 class="text-3xl font-bold text-slate-800" id="statNilai">Rp 0</h3>
+            </div>
+        </div>
+
+        <!-- Filter Section -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 mb-6">
+            <div class="flex flex-wrap gap-4 items-center justify-between">
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="filterByStatus('all')" class="filter-btn active px-4 py-2 rounded-lg text-sm font-medium transition bg-blue-600 text-white" data-status="all">
+                        <i class="fas fa-list mr-2"></i>Semua
+                    </button>
+                    <button onclick="filterByStatus('Kontrak')" class="filter-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-slate-100 text-slate-700" data-status="Kontrak">
+                        <i class="fas fa-check mr-2"></i>Kontrak
+                    </button>
+                    <button onclick="filterByStatus('Belum Kontrak')" class="filter-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-slate-100 text-slate-700" data-status="Belum Kontrak">
+                        <i class="fas fa-clock mr-2"></i>Belum Kontrak
+                    </button>
+                    <button onclick="filterByStatus('Ditolak')" class="filter-btn px-4 py-2 rounded-lg text-sm font-medium transition bg-slate-100 text-slate-700" data-status="Ditolak">
+                        <i class="fas fa-times mr-2"></i>Ditolak
+                    </button>
+                </div>
+                
+                <div class="flex flex-wrap items-center gap-2">
+                    <label class="text-sm font-semibold text-slate-700"><i class="fas fa-calendar-alt mr-1"></i>Periode:</label>
+                    <select id="monthFilter" onchange="applyFilters()" class="px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-white">
+                        <option value="all">Semua Bulan</option>
+                        <option value="0">Januari</option><option value="1">Februari</option><option value="2">Maret</option>
+                        <option value="3">April</option><option value="4">Mei</option><option value="5">Juni</option>
+                        <option value="6">Juli</option><option value="7">Agustus</option><option value="8">September</option>
+                        <option value="9">Oktober</option><option value="10">November</option><option value="11">Desember</option>
+                    </select>
+                    <select id="yearFilter" onchange="applyFilters()" class="px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-white"></select>
+                    <button onclick="resetFilters()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition text-sm" title="Reset Filter">
+                        <i class="fas fa-undo mr-1"></i>Reset
+                    </button>
+                </div>
+            </div>
+            <!-- FITUR PENCARIAN -->
+<div class="flex flex-wrap items-center gap-2 mb-3">
+    <label class="text-sm font-semibold text-slate-700"><i class="fas fa-search mr-1"></i>Cari:</label>
+    <input type="text" id="searchInput" placeholder="Cari No. Penawaran, Perusahaan, Proyek, Telp..." 
+        class="px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm bg-white flex-grow min-w-[250px]">
+    <button onclick="resetSearch()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition text-sm">
+        <i class="fas fa-times mr-1"></i>Reset
+    </button>
+</div>
+            <div id="filterInfo" class="hidden mt-3 p-2 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-700">
+                <i class="fas fa-info-circle mr-1"></i><span id="filterInfoText"></span>
+            </div>
+        </div>
+
+        <!-- Table -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-slate-50 border-b border-slate-200">
+                        <tr>
+                            <th class="px-6 py-4 text-left text-xs font-bold text-slate-600 uppercase">No. Penawaran</th>
+                            <th class="px-6 py-4 text-left text-xs font-bold text-slate-600 uppercase">Perusahaan</th>
+                            <th class="px-6 py-4 text-left text-xs font-bold text-slate-600 uppercase">No. Telp/Hp</th>
+                            <th class="px-6 py-4 text-left text-xs font-bold text-slate-600 uppercase">No. Invoice</th>
+                            <th class="px-6 py-4 text-left text-xs font-bold text-slate-600 uppercase">Nama Proyek</th>
+                            <th class="px-6 py-4 text-left text-xs font-bold text-slate-600 uppercase">Tanggal</th>
+                            <th class="px-6 py-4 text-right text-xs font-bold text-slate-600 uppercase">Harga</th>
+                            <th class="px-6 py-4 text-center text-xs font-bold text-slate-600 uppercase">Status</th>
+                            <th class="px-6 py-4 text-left text-xs font-bold text-slate-600 uppercase">Spesifikasi</th>
+                            <th class="px-6 py-4 text-center text-xs font-bold text-slate-600 uppercase">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="penawaranTableBody" class="divide-y divide-slate-100">
+                        <tr>
+                            <td colspan="10" class="px-6 py-12 text-center">
+                                <div class="flex flex-col items-center justify-center text-slate-400">
+                                    <div class="spinner mb-3"></div>
+                                    <p>Memuat data dari Firebase...</p>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div id="emptyState" class="hidden px-6 py-12 text-center">
+                <i class="fas fa-inbox text-6xl text-slate-300 mb-3"></i>
+                <p class="text-slate-500 mb-2">Belum ada data penawaran</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Form Penawaran -->
+    <div id="penawaranModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4" style="backdrop-filter: blur(4px);">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden fade-in max-h-[90vh] overflow-y-auto">
+            <div class="gradient-blue px-6 py-4 flex justify-between items-center">
+                <h3 class="text-white font-bold text-lg flex items-center gap-2">
+                    <i class="fas fa-file-contract"></i><span id="modalTitle">Penawaran Baru</span>
+                </h3>
+                <button onclick="closeModal()" class="text-white/80 hover:text-white transition"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            
+            <form id="penawaranForm" onsubmit="savePenawaran(event)" class="p-6 space-y-4">
+                <input type="hidden" id="penawaranId">
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">No. Penawaran *</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="noPenawaran" required readonly class="flex-1 px-4 py-2 border border-slate-300 rounded-lg bg-slate-100 text-blue-700 font-mono font-bold" placeholder="PEN-XXXX-XXXX">
+                            <button type="button" onclick="generateNoPenawaran()" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition text-sm" title="Refresh Nomor">
+                                <i class="fas fa-sync-alt"></i>
+                            </button>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1">Format: PEN-00001-TAHUN (Reset tiap tahun)</p>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">Tanggal Penawaran *</label>
+                        <input type="date" id="tanggalPenawaran" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">Nama Perusahaan *</label>
+                        <input type="text" id="namaPerusahaan" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="PT. ABC">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">No. Telp/Hp *</label>
+                        <input type="text" id="noTelp" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="0812-xxxx-xxxx">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">No. Invoice (Auto)</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="noInvoice" readonly class="flex-1 px-4 py-2 border border-slate-300 rounded-lg bg-slate-100 text-indigo-700 font-mono font-bold" placeholder="PP-XXXX-XXXX">
+                            <button type="button" onclick="generateInvoiceNumber()" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition text-sm" title="Refresh Nomor">
+                                <i class="fas fa-sync-alt"></i>
+                            </button>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1">Format: PP-00001-TAHUN (Reset tiap tahun)</p>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">Nama Proyek *</label>
+                        <input type="text" id="namaProyek" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Proyek Lift Tower A">
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Spesifikasi Produk *</label>
+                    <textarea id="spesifikasi" rows="3" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none resize-none" placeholder="Lift gearless 1000kg, 10 lantai, speed 1.5m/s"></textarea>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">Harga (Rp) *</label>
+                        <input type="number" id="harga" required min="0" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" placeholder="0">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">Status *</label>
+                        <select id="status" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+                            <option value="Belum Kontrak">⏳ Belum Kontrak</option>
+                            <option value="Kontrak">✅ Kontrak</option>
+                            <option value="Ditolak">❌ Ditolak</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="flex gap-3 pt-4">
+                    <button type="button" onclick="closeModal()" class="flex-1 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition font-medium">Batal</button>
+                    <button type="submit" class="flex-1 px-4 py-2 gradient-blue hover:opacity-90 text-white rounded-lg transition font-medium shadow-lg">
+                        <i class="fas fa-save mr-2"></i>Simpan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Export Excel -->
+    <div id="exportModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4" style="backdrop-filter: blur(4px);">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden fade-in">
+            <div class="gradient-green px-6 py-4 flex justify-between items-center">
+                <h3 class="text-white font-bold text-lg flex items-center gap-2"><i class="fas fa-file-excel"></i> Export ke Excel</h3>
+                <button onclick="closeExportModal()" class="text-white/80 hover:text-white transition"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div class="space-y-3">
+                    <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer transition">
+                        <input type="radio" name="exportType" value="all" checked class="w-4 h-4 text-green-600">
+                        <div class="flex-grow"><p class="font-semibold text-slate-800 text-sm">Semua Data</p></div>
+                    </label>
+                    <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer transition">
+                        <input type="radio" name="exportType" value="monthly" class="w-4 h-4 text-green-600">
+                        <div class="flex-grow"><p class="font-semibold text-slate-800 text-sm">Per Bulan</p></div>
+                    </label>
+                    <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer transition">
+                        <input type="radio" name="exportType" value="yearly" class="w-4 h-4 text-green-600">
+                        <div class="flex-grow"><p class="font-semibold text-slate-800 text-sm">Per Tahun</p></div>
+                    </label>
+                    <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer transition">
+                        <input type="radio" name="exportType" value="filtered" class="w-4 h-4 text-green-600">
+                        <div class="flex-grow"><p class="font-semibold text-slate-800 text-sm">Sesuai Filter Aktif</p></div>
+                    </label>
+                </div>
+                <div id="exportMonthOption" class="hidden">
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Pilih Bulan:</label>
+                    <select id="exportMonth" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none bg-white">
+                        <option value="0">Januari</option><option value="1">Februari</option><option value="2">Maret</option>
+                        <option value="3">April</option><option value="4">Mei</option><option value="5">Juni</option>
+                        <option value="6">Juli</option><option value="7">Agustus</option><option value="8">September</option>
+                        <option value="9">Oktober</option><option value="10">November</option><option value="11">Desember</option>
+                    </select>
+                </div>
+                <div id="exportYearOption" class="hidden">
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Pilih Tahun:</label>
+                    <select id="exportYear" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none bg-white"></select>
+                </div>
+                <div class="flex gap-3 pt-4">
+                    <button type="button" onclick="closeExportModal()" class="flex-1 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition font-medium">Batal</button>
+                    <button type="button" onclick="doExport()" class="flex-1 px-4 py-2 gradient-green hover:opacity-90 text-white rounded-lg transition font-medium shadow-lg"><i class="fas fa-download mr-2"></i>Download</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyA5BtvR1HQOgi4ZttTNflF8BRfxxL0klB0",
+            authDomain: "sistem-piutang-epr-52934.firebaseapp.com",
+            databaseURL: "https://sistem-piutang-epr-52934-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "sistem-piutang-epr-52934",
+            storageBucket: "sistem-piutang-epr-52934.firebasestorage.app",
+            messagingSenderId: "1087925532487",
+            appId: "1:1087925532487:web:a2f89cc91b17a9596a7e62"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let penawaran = [];
+        let currentFilter = 'all';
+        let searchKeyword = '';
+        let currentMonth = 'all';
+        let currentYear = new Date().getFullYear();
+        let currentUser = null;
+        let canEdit = false;
+        const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+        function loadCurrentUser() {
+            const session = sessionStorage.getItem('epr_session');
+            if (!session) { window.location.href = 'index.html'; return; }
+            try {
+                currentUser = JSON.parse(session);
+                const nama = currentUser.nama || currentUser.username || 'Unknown';
+                const role = currentUser.role || 'Member';
+                
+                document.getElementById('currentUserDisplay').textContent = `${nama} (${role})`;
+                
+                const roleBadge = document.getElementById('roleBadge');
+                if (role.toLowerCase() === 'admin proyek') {
+                    roleBadge.className = 'px-3 py-1 bg-blue-500 text-white rounded-full text-xs font-bold';
+                    roleBadge.innerHTML = '<i class="fas fa-hard-hat mr-1"></i>ADMIN PROYEK';
+                    canEdit = true;
+                } else {
+                    roleBadge.className = 'px-3 py-1 bg-slate-500 text-white rounded-full text-xs font-bold';
+                    roleBadge.innerHTML = '<i class="fas fa-eye mr-1"></i>READ ONLY';
+                    canEdit = false;
+                    const btnTambah = document.getElementById('btnTambahBaru');
+                    if (btnTambah) btnTambah.classList.add('hidden');
+                }
+            } catch(e) { window.location.href = 'index.html'; }
+        }
+
+        function loadPenawaran() {
+            db.ref('penawaran').on('value', snapshot => {
+                penawaran = [];
+                snapshot.forEach(child => { penawaran.push({ id: child.key, ...child.val() }); });
+                populateYearFilter();
+                populateExportYearFilter();
+                renderPenawaran();
+                updateStats();
+            });
+        }
+
+        function populateYearFilter() {
+            const yearSelect = document.getElementById('yearFilter');
+            const currentYear = new Date().getFullYear();
+            const years = [currentYear - 1, currentYear, currentYear + 1];
+            yearSelect.innerHTML = '<option value="all">Semua Tahun</option>' + 
+                years.map(year => `<option value="${year}" ${year === currentYear ? 'selected' : ''}>${year}</option>`).join('');
+        }
+
+        function populateExportYearFilter() {
+            const yearSelect = document.getElementById('exportYear');
+            const currentYear = new Date().getFullYear();
+            const years = [currentYear - 2, currentYear - 1, currentYear, currentYear + 1];
+            yearSelect.innerHTML = years.map(year => `<option value="${year}" ${year === currentYear ? 'selected' : ''}>${year}</option>`).join('');
+        }
+
+        function getFilteredData() {
+    let filtered = [...penawaran];
+    
+    // Filter status
+    if (currentFilter !== 'all') filtered = filtered.filter(p => p.status === currentFilter);
+    
+    // Filter bulan
+    if (currentMonth !== 'all') {
+        filtered = filtered.filter(p => {
+            if (!p.tanggalPenawaran) return false;
+            return new Date(p.tanggalPenawaran).getMonth() === parseInt(currentMonth);
+        });
+    }
+    
+    // Filter tahun
+    if (currentYear !== 'all') {
+        filtered = filtered.filter(p => {
+            if (!p.tanggalPenawaran) return false;
+            return new Date(p.tanggalPenawaran).getFullYear() === parseInt(currentYear);
+        });
+    }
+    
+    // ✅ FILTER PENCARIAN (cari di semua kolom)
+    if (searchKeyword) {
+        const kw = searchKeyword.toLowerCase().trim();
+        filtered = filtered.filter(p => {
+            const noPenawaran = String(p.noPenawaran || '').toLowerCase();
+            const perusahaan = String(p.namaPerusahaan || '').toLowerCase();
+            const noTelp = String(p.noTelp || '').toLowerCase();
+            const noInvoice = String(p.noInvoice || '').toLowerCase();
+            const namaProyek = String(p.namaProyek || '').toLowerCase();
+            const spesifikasi = String(p.spesifikasi || '').toLowerCase();
+            const status = String(p.status || '').toLowerCase();
+            
+            return noPenawaran.includes(kw) ||
+                   perusahaan.includes(kw) ||
+                   noTelp.includes(kw) ||
+                   noInvoice.includes(kw) ||
+                   namaProyek.includes(kw) ||
+                   spesifikasi.includes(kw) ||
+                   status.includes(kw);
+        });
+    }
+    
+    return filtered;
+}
+
+        function applyFilters() {
+    currentMonth = document.getElementById('monthFilter').value;
+    currentYear = document.getElementById('yearFilter').value;
+    const filterInfo = document.getElementById('filterInfo');
+    const filterInfoText = document.getElementById('filterInfoText');
+    let infoText = 'Menampilkan: ', hasFilter = false;
+    
+    if (searchKeyword) { infoText += `"${searchKeyword}"`; hasFilter = true; }
+    if (currentMonth !== 'all') { infoText += (hasFilter ? ' | ' : '') + monthNames[parseInt(currentMonth)]; hasFilter = true; }
+    if (currentYear !== 'all') { infoText += (hasFilter ? ' ' : '') + currentYear; hasFilter = true; }
+    if (currentFilter !== 'all') { infoText += ` | Status: ${currentFilter}`; hasFilter = true; }
+    
+    if (hasFilter) { filterInfoText.textContent = infoText; filterInfo.classList.remove('hidden'); } 
+    else { filterInfo.classList.add('hidden'); }
+    
+    renderPenawaran();
+    updateStats();
+}
+
+       function resetFilters() {
+    currentFilter = 'all'; 
+    currentMonth = 'all'; 
+    currentYear = new Date().getFullYear();
+    searchKeyword = '';
+    document.getElementById('monthFilter').value = 'all';
+    document.getElementById('yearFilter').value = 'all';
+    document.getElementById('searchInput').value = '';
+    document.getElementById('filterInfo').classList.add('hidden');
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.classList.remove('active', 'bg-blue-600', 'text-white');
+        btn.classList.add('bg-slate-100', 'text-slate-700');
+    });
+    const allBtn = document.querySelector('[data-status="all"]');
+    allBtn.classList.add('active', 'bg-blue-600', 'text-white');
+    allBtn.classList.remove('bg-slate-100', 'text-slate-700');
+    renderPenawaran();
+    updateStats();
+}
+
+        function filterByStatus(status) {
+            currentFilter = status;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('active', 'bg-blue-600', 'text-white');
+                btn.classList.add('bg-slate-100', 'text-slate-700');
+            });
+            const activeBtn = document.querySelector(`[data-status="${status}"]`);
+            activeBtn.classList.add('active', 'bg-blue-600', 'text-white');
+            activeBtn.classList.remove('bg-slate-100', 'text-slate-700');
+            applyFilters();
+        }
+
+        function updateStats() {
+            const filtered = getFilteredData();
+            document.getElementById('statTotal').textContent = filtered.length;
+            document.getElementById('statKontrak').textContent = filtered.filter(p => p.status === 'Kontrak').length;
+            document.getElementById('statBelum').textContent = filtered.filter(p => p.status === 'Belum Kontrak').length;
+            document.getElementById('statNilai').textContent = 'Rp ' + filtered.reduce((sum, p) => sum + (parseFloat(p.harga) || 0), 0).toLocaleString('id-ID');
+        }
+
+       function renderPenawaran() {
+    const tbody = document.getElementById('penawaranTableBody');
+    const emptyState = document.getElementById('emptyState');
+    const filtered = getFilteredData();
+    
+    if (filtered.length === 0) { tbody.innerHTML = ''; emptyState.classList.remove('hidden'); return; }
+    emptyState.classList.add('hidden');
+    filtered.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    
+    // ✅ STYLE: 1 baris memanjang, potong "..." kalau kepanjangan
+    const ellipsis = (maxW) => `style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:${maxW}px;"`;
+    const esc = (s) => String(s || '').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    
+    // ✅ PERBAIKAN: pakai canEdit (bukan userAccessLevel)
+    const isReadOnly = !canEdit;
+    
+    var html = '';
+    filtered.forEach(function(p, index) {
+        const statusClass = p.status === 'Kontrak' ? 'badge-kontrak' : p.status === 'Belum Kontrak' ? 'badge-belum' : 'badge-ditolak';
+        const statusIcon = p.status === 'Kontrak' ? 'fa-check' : p.status === 'Belum Kontrak' ? 'fa-clock' : 'fa-times';
+        
+        const namaProyek = esc(p.namaProyek);
+        const perusahaan = esc(p.namaPerusahaan);
+        const spesifikasi = esc(p.spesifikasi);
+        const harga = parseInt(p.harga || 0).toLocaleString('id-ID');
+        
+        var actionButtons = '';
+        if (!isReadOnly) {
+            actionButtons += `<button onclick="editPenawaran('${p.id}')" class="p-2 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-lg transition" title="Edit"><i class="fas fa-edit"></i></button>`;
+            actionButtons += `<button onclick="deletePenawaran('${p.id}')" class="p-2 bg-red-100 hover:bg-red-200 text-red-700 rounded-lg transition" title="Hapus"><i class="fas fa-trash"></i></button>`;
+        }
+        if (p.status === 'Kontrak') {
+            if (p.invoiceCreated) {
+                actionButtons += `<button onclick="bukaInvoicePiutang('${esc(p.invoiceNo)}', '${p.piutangTahun || 2026}')" class="p-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition text-xs font-bold" title="Buka di Sistem Piutang"><i class="fas fa-check-circle"></i> Invoice OK</button>`;
+                if (!isReadOnly) actionButtons += `<button onclick="resetInvoice('${p.id}')" class="p-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg transition text-xs font-bold" title="Reset"><i class="fas fa-redo"></i></button>`;
+            } else if (!isReadOnly) {
+                actionButtons += `<button onclick="buatInvoice('${p.id}')" class="p-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition text-xs font-bold" title="Buat Invoice"><i class="fas fa-file-invoice-dollar"></i> Buat Invoice</button>`;
+            }
+        }
+        if (isReadOnly && p.status === 'Kontrak' && p.invoiceCreated) {
+            actionButtons += `<button onclick="bukaInvoicePiutang('${esc(p.invoiceNo)}', '${p.piutangTahun || 2026}')" class="p-2 bg-emerald-600 text-white rounded-lg transition text-xs font-bold" title="Buka di Sistem Piutang"><i class="fas fa-check-circle"></i> Invoice OK</button>`;
+        }
+        
+        html += `<tr class="table-row">
+            <td class="px-4 py-3 text-xs font-mono font-bold text-blue-700" ${ellipsis(110)} title="${esc(p.noPenawaran)}">${p.noPenawaran || '-'}</td>
+            <td class="px-4 py-3 text-xs text-slate-700" ${ellipsis(150)} title="${perusahaan}">${perusahaan || '-'}</td>
+            <td class="px-4 py-3 text-xs text-slate-600 font-medium whitespace-nowrap">${p.noTelp || '-'}</td>
+            <td class="px-4 py-3 text-xs font-mono font-bold text-indigo-600" ${ellipsis(110)} title="${esc(p.noInvoice)}">${p.noInvoice || '-'}</td>
+            <td class="px-4 py-3 text-xs font-semibold text-slate-800" ${ellipsis(200)} title="${namaProyek}">${namaProyek || '-'}</td>
+            <td class="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">${p.tanggalPenawaran ? new Date(p.tanggalPenawaran).toLocaleDateString('id-ID') : '-'}</td>
+            <td class="px-4 py-3 text-xs font-bold text-slate-800 text-right whitespace-nowrap">Rp ${harga}</td>
+            <td class="px-4 py-3 text-center"><span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold ${statusClass}"><i class="fas ${statusIcon}"></i> ${p.status}</span></td>
+            <td class="px-4 py-3 text-xs text-slate-600" ${ellipsis(220)} title="${spesifikasi}">${spesifikasi || '-'}</td>
+            <td class="px-4 py-3 text-center"><div class="flex justify-center items-center gap-1 flex-wrap">${actionButtons}</div></td>
+        </tr>`;
+    });
+    
+    tbody.innerHTML = html;
+}
+
+        // ==========================================
+        // GENERATE NOMOR OTOMATIS (RESET TIAP TAHUN)
+        // ==========================================
+        async function generateNoPenawaran() {
+            const year = new Date().getFullYear();
+            try {
+                const snapshot = await db.ref(`counters/penawaran_counter/${year}`).once('value');
+                let currentNum = snapshot.val() || 0;
+                const nextNum = currentNum + 1;
+                const formattedNum = `PEN-${String(nextNum).padStart(5, '0')}-${year}`;
+                document.getElementById('noPenawaran').value = formattedNum;
+            } catch (err) {
+                let localNum = parseInt(localStorage.getItem(`lastPenawaranNum_${year}`) || '0');
+                const formattedNum = `PEN-${String(localNum + 1).padStart(5, '0')}-${year}`;
+                document.getElementById('noPenawaran').value = formattedNum;
+            }
+        }
+
+        async function generateInvoiceNumber() {
+            const year = new Date().getFullYear();
+            try {
+                const snapshot = await db.ref(`counters/invoice_counter/${year}`).once('value');
+                let currentNum = snapshot.val() || 0;
+                const nextNum = currentNum + 1;
+                const formattedNum = `PP-${String(nextNum).padStart(5, '0')}-${year}`;
+                document.getElementById('noInvoice').value = formattedNum;
+            } catch (err) {
+                let localNum = parseInt(localStorage.getItem(`lastInvoiceNum_${year}`) || '0');
+                const formattedNum = `PP-${String(localNum + 1).padStart(5, '0')}-${year}`;
+                document.getElementById('noInvoice').value = formattedNum;
+            }
+        }
+
+     function buatInvoice(penawaranId) {
+    const p = penawaran.find(x => x.id === penawaranId);
+    if (!p) return;
+
+    const hargaKontrak = parseFloat(p.harga) || 0;
+    if (hargaKontrak <= 0) {
+        alert('Harga penawaran harus lebih dari 0 untuk membuat invoice!');
+        return;
+    }
+
+    if (!confirm(`Buat Invoice Piutang untuk kontrak:\n\nProyek: ${p.namaProyek}\nCustomer: ${p.namaPerusahaan}\nNilai Kontrak (DPP): Rp ${hargaKontrak.toLocaleString('id-ID')}\nPPN 11%: Rp ${Math.round(hargaKontrak*0.11).toLocaleString('id-ID')}\nTOTAL (inc PPN): Rp ${Math.round(hargaKontrak*1.11).toLocaleString('id-ID')}\n\nData akan masuk ke Sistem Piutang untuk penagihan & pencetakan kuitansi.`)) {
+        return;
+    }
+
+    const invoiceYear = new Date().getFullYear();
+    const invoiceNo = p.noInvoice || `PP-${String(invoiceYear).slice(-2)}-` + String(Date.now()).slice(-5);
+    const today = new Date().toISOString().split('T')[0];
+    const dueDateObj = new Date();
+    dueDateObj.setDate(dueDateObj.getDate() + 30);
+    const dueDate = dueDateObj.toISOString().split('T')[0];
+
+    const subtotal = hargaKontrak;
+    const ppn = Math.round(subtotal * 0.11);
+    const total = subtotal + ppn;
+
+    const invoiceData = {
+        invoiceNo: invoiceNo,
+        invoiceType: 'PP',
+        sumber: 'penawaran_proyek',
+        custName: p.namaPerusahaan,
+        custAddress: '-',
+        fakturPajak: '',
+        subtotal: subtotal,
+        ppn: ppn,
+        total: total,
+        paidAmount: 0,
+        remainingAmount: total,
+        transDate: today,
+        dueDate: dueDate,
+        namaProyek: p.namaProyek || '',
+        spesifikasi: p.spesifikasi || '',
+        servicedUnits: [
+            { type: p.namaProyek || 'Kontrak Proyek', price: subtotal }
+        ],
+        description: `Kontrak Proyek: ${p.namaProyek || '-'} - ${p.spesifikasi || ''}`,
+        status: 'Belum Lunas',
+        paymentHistory: [],
+        penawaranId: p.id,
+        createdBy: currentUser.username,
+        createdByName: currentUser.nama || currentUser.username,
+        createdAt: Date.now(),
+        timestamp: Date.now()
+    };
+
+    db.ref('piutang/' + invoiceYear + '/data').push(invoiceData)
+    .then(() => {
+        return db.ref('penawaran/' + penawaranId).update({
+            invoiceCreated: true,
+            invoiceNo: invoiceNo,
+            piutangTahun: invoiceYear,
+            updatedAt: Date.now()
+        });
+    })
+    .then(() => {
+        showNotification('✅ Invoice berhasil dibuat & masuk Sistem Piutang tahun ' + invoiceYear + '!', 'success');
+    })
+    .catch(err => {
+        console.error(err);
+        alert('❌ Gagal membuat invoice: ' + err.message);
+    });
+}
+
+        // ==================== FITUR EXPORT EXCEL ====================
+        document.querySelectorAll('input[name="exportType"]').forEach(radio => {
+            radio.addEventListener('change', function() {
+                document.getElementById('exportMonthOption').classList.toggle('hidden', this.value !== 'monthly');
+                document.getElementById('exportYearOption').classList.toggle('hidden', this.value === 'all' || this.value === 'filtered');
+            });
+        });
+        document.getElementById('exportMonth').value = new Date().getMonth();
+
+        function openExportModal() {
+            if (penawaran.length === 0) { alert('Tidak ada data untuk diekspor!'); return; }
+            document.getElementById('exportModal').classList.remove('hidden');
+            document.getElementById('exportModal').classList.add('flex');
+        }
+
+        function closeExportModal() {
+            document.getElementById('exportModal').classList.add('hidden');
+            document.getElementById('exportModal').classList.remove('flex');
+        }
+
+        function doExport() {
+            const exportType = document.querySelector('input[name="exportType"]:checked').value;
+            const exportMonth = parseInt(document.getElementById('exportMonth').value);
+            const exportYear = parseInt(document.getElementById('exportYear').value);
+            
+            let dataToExport = [...penawaran];
+            let filename = '', sheetName = 'Penawaran';
+            
+            if (exportType === 'monthly') {
+                dataToExport = dataToExport.filter(p => p.tanggalPenawaran && new Date(p.tanggalPenawaran).getMonth() === exportMonth && new Date(p.tanggalPenawaran).getFullYear() === exportYear);
+                filename = `Penawaran_${monthNames[exportMonth]}_${exportYear}`;
+                sheetName = `${monthNames[exportMonth]} ${exportYear}`;
+            } else if (exportType === 'yearly') {
+                dataToExport = dataToExport.filter(p => p.tanggalPenawaran && new Date(p.tanggalPenawaran).getFullYear() === exportYear);
+                filename = `Penawaran_Tahun_${exportYear}`;
+                sheetName = `Tahun ${exportYear}`;
+            } else if (exportType === 'filtered') {
+                dataToExport = getFilteredData();
+                filename = `Penawaran_Filter_${new Date().toISOString().split('T')[0]}`;
+                sheetName = 'Data Filtered';
+            } else {
+                filename = `Penawaran_Semua_${new Date().toISOString().split('T')[0]}`;
+                sheetName = 'Semua Data';
+            }
+            
+            if (dataToExport.length === 0) { alert('Tidak ada data yang sesuai dengan filter!'); return; }
+            dataToExport.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            
+            const excelData = dataToExport.map((p, index) => ({
+                'No': index + 1,
+                'No. Penawaran': p.noPenawaran || '-',
+                'Tanggal': p.tanggalPenawaran ? new Date(p.tanggalPenawaran).toLocaleDateString('id-ID') : '-',
+                'Perusahaan': p.namaPerusahaan || '-',
+                'No. Telp/Hp': p.noTelp || '-',
+                'No. Invoice': p.noInvoice || '-',
+                'Nama Proyek': p.namaProyek || '-',
+                'Spesifikasi': p.spesifikasi || '-',
+                'Harga (Rp)': parseFloat(p.harga) || 0,
+                'Status': p.status || '-',
+                'Invoice Dibuat': p.invoiceCreated ? 'Ya' : 'Belum'
+            }));
+            
+            const totalNilai = dataToExport.reduce((sum, p) => sum + (parseFloat(p.harga) || 0), 0);
+            excelData.push({});
+            excelData.push({ 'No': '', 'No. Penawaran': 'TOTAL NILAI', 'Perusahaan': '', 'No. Telp/Hp': '', 'No. Invoice': '', 'Nama Proyek': '', 'Spesifikasi': '', 'Harga (Rp)': totalNilai, 'Status': '', 'Invoice Dibuat': '' });
+            
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.json_to_sheet(excelData);
+            ws['!cols'] = [{ wch: 5 }, { wch: 18 }, { wch: 12 }, { wch: 15 }, { wch: 25 }, { wch: 15 }, { wch: 25 }, { wch: 40 }, { wch: 18 }, { wch: 15 }, { wch: 15 }];
+            XLSX.utils.book_append_sheet(wb, ws, sheetName);
+            XLSX.writeFile(wb, `${filename}.xlsx`);
+            closeExportModal();
+        }
+
+        // ==================== MODAL & CRUD ====================
+        function openModal(penawaranId = null) {
+            if (!canEdit) { alert('⛔ AKSES DITOLAK!\n\nHanya "Admin Proyek" yang diizinkan.'); return; }
+            
+            document.getElementById('penawaranModal').classList.remove('hidden');
+            document.getElementById('penawaranModal').classList.add('flex');
+            document.getElementById('penawaranForm').reset();
+            document.getElementById('penawaranId').value = '';
+            
+            if (penawaranId) {
+                const p = penawaran.find(x => x.id === penawaranId);
+                if (p) {
+                    document.getElementById('modalTitle').textContent = 'Edit Penawaran';
+                    document.getElementById('penawaranId').value = p.id;
+                    document.getElementById('noPenawaran').value = p.noPenawaran || '';
+                    document.getElementById('namaPerusahaan').value = p.namaPerusahaan || '';
+                    document.getElementById('noTelp').value = p.noTelp || '';
+                    document.getElementById('noInvoice').value = p.noInvoice || '';
+                    document.getElementById('namaProyek').value = p.namaProyek || '';
+                    document.getElementById('tanggalPenawaran').value = p.tanggalPenawaran || '';
+                    document.getElementById('spesifikasi').value = p.spesifikasi || '';
+                    document.getElementById('harga').value = p.harga || '';
+                    document.getElementById('status').value = p.status || 'Belum Kontrak';
+                }
+            } else {
+                document.getElementById('modalTitle').textContent = 'Penawaran Baru';
+                document.getElementById('tanggalPenawaran').value = new Date().toISOString().split('T')[0];
+                
+                // Auto generate numbers for new record
+                document.getElementById('noPenawaran').value = 'Generating...';
+                document.getElementById('noInvoice').value = 'Generating...';
+                
+                Promise.all([generateNoPenawaran(), generateInvoiceNumber()]).then(() => {
+                    // Numbers are set
+                });
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('penawaranModal').classList.add('hidden');
+            document.getElementById('penawaranModal').classList.remove('flex');
+        }
+
+        function savePenawaran(e) {
+            e.preventDefault();
+            if (!canEdit) { alert('⛔ AKSES DITOLAK!'); return; }
+            
+            const penawaranId = document.getElementById('penawaranId').value;
+            const noPenawaranVal = document.getElementById('noPenawaran').value;
+            const noInvoiceVal = document.getElementById('noInvoice').value;
+            const year = new Date().getFullYear();
+
+            const penawaranData = {
+                noPenawaran: noPenawaranVal,
+                namaPerusahaan: document.getElementById('namaPerusahaan').value,
+                noTelp: document.getElementById('noTelp').value,
+                noInvoice: noInvoiceVal,
+                namaProyek: document.getElementById('namaProyek').value,
+                tanggalPenawaran: document.getElementById('tanggalPenawaran').value,
+                spesifikasi: document.getElementById('spesifikasi').value,
+                harga: document.getElementById('harga').value,
+                status: document.getElementById('status').value,
+                updatedAt: Date.now()
+            };
+            
+            if (penawaranId) {
+                db.ref('penawaran/' + penawaranId).update(penawaranData)
+                .then(() => { closeModal(); showNotification('Penawaran berhasil diperbarui!', 'success'); })
+                .catch(err => alert('Gagal update: ' + err.message));
+            } else {
+                penawaranData.createdBy = currentUser.username;
+                penawaranData.createdByName = currentUser.nama || currentUser.username;
+                penawaranData.createdAt = Date.now();
+                
+                // Increment counters ONLY on successful save to avoid wasting numbers
+                const updates = {};
+                const penNumMatch = noPenawaranVal.match(/PEN-(\d+)-/);
+                const invNumMatch = noInvoiceVal.match(/PP-(\d+)-/);
+                
+                if (penNumMatch) {
+                    updates[`counters/penawaran_counter/${year}`] = parseInt(penNumMatch[1]);
+                    localStorage.setItem(`lastPenawaranNum_${year}`, parseInt(penNumMatch[1]));
+                }
+                if (invNumMatch) {
+                    updates[`counters/invoice_counter/${year}`] = parseInt(invNumMatch[1]);
+                    localStorage.setItem(`lastInvoiceNum_${year}`, parseInt(invNumMatch[1]));
+                }
+                
+                db.ref().update(updates).then(() => {
+                    return db.ref('penawaran').push(penawaranData);
+                }).then(() => { 
+                    closeModal(); 
+                    showNotification('Penawaran berhasil dibuat!', 'success'); 
+                })
+                .catch(err => alert('Gagal simpan: ' + err.message));
+            }
+        }
+
+        function editPenawaran(id) {
+            if (!canEdit) { alert('⛔ AKSES DITOLAK!'); return; }
+            openModal(id);
+        }
+
+        function deletePenawaran(id) {
+            if (!canEdit) { alert('⛔ AKSES DITOLAK!'); return; }
+            if (confirm('Yakin ingin menghapus penawaran ini?')) {
+                db.ref('penawaran/' + id).remove()
+                .then(() => showNotification('Penawaran dihapus!', 'success'))
+                .catch(err => alert('Gagal hapus: ' + err.message));
+            }
+        }
+
+        function showNotification(message, type) {
+            const notification = document.createElement('div');
+            notification.className = `fixed top-4 right-4 z-50 px-6 py-3 rounded-lg shadow-lg text-white font-medium fade-in ${type === 'success' ? 'bg-green-600' : 'bg-red-600'}`;
+            notification.innerHTML = `<i class="fas fa-check-circle mr-2"></i>${message}`;
+            document.body.appendChild(notification);
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                notification.style.transition = 'opacity 0.3s';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        document.getElementById('penawaranModal').addEventListener('click', (e) => { if (e.target.id === 'penawaranModal') closeModal(); });
+        document.getElementById('exportModal').addEventListener('click', (e) => { if (e.target.id === 'exportModal') closeExportModal(); });
+        // ============================================
+// BUKA INVOICE DI SISTEM PIUTANG
+// ============================================
+function bukaInvoicePiutang(invoiceNo, tahun) {
+    if (!invoiceNo) { alert('Invoice tidak ditemukan!'); return; }
+    const url = `sistem-piutang.html?inv=${encodeURIComponent(invoiceNo)}&tahun=${tahun || 2026}`;
+    window.open(url, '_blank');
+}
+
+// ============================================
+// RESET INVOICE (Biar Bisa Buat Invoice Baru Lagi)
+// ============================================
+function resetInvoice(penawaranId) {
+    const p = penawaran.find(x => x.id === penawaranId);
+    if (!p) return;
+    
+    if (!confirm(`⚠️ Reset status invoice untuk:\n\n${p.namaPerusahaan} - ${p.namaProyek}\nInvoice: ${p.invoiceNo || '-'}\n\nStatus "Invoice OK" akan dihapus, dan Anda bisa buat invoice baru.\n\nLanjutkan?`)) return;
+    
+    db.ref('penawaran/' + penawaranId).update({
+        invoiceCreated: false,
+        invoiceNo: null,
+        piutangTahun: null,
+        updatedAt: Date.now()
+    }).then(() => {
+        showNotification('✅ Status invoice direset. Silakan buat invoice baru.', 'success');
+    }).catch(err => {
+        alert('❌ Gagal reset: ' + err.message);
+    });
+}
+function bukaInvoicePiutang(invoiceNo, tahun) {
+    if (!invoiceNo) { alert('Invoice tidak ditemukan!'); return; }
+    window.open(`sistem-piutang.html?inv=${encodeURIComponent(invoiceNo)}&tahun=${tahun || 2026}`, '_blank');
+}
+
+function resetInvoice(penawaranId) {
+    const p = penawaran.find(x => x.id === penawaranId);
+    if (!p) return;
+    if (!confirm(`Reset status invoice "${p.invoiceNo}"?\n\nSetelah reset, Anda bisa buat invoice baru lagi.`)) return;
+    db.ref('penawaran/' + penawaranId).update({ invoiceCreated: false, invoiceNo: null, piutangTahun: null, updatedAt: Date.now() })
+    .then(() => { showNotification('✅ Status invoice direset.', 'success'); })
+    .catch(err => alert('❌ Gagal: ' + err.message));
+}
+
+// ============================================
+// EVENT LISTENER PENCARIAN (REAL-TIME)
+// ============================================
+document.getElementById('searchInput').addEventListener('input', function(e) {
+    searchKeyword = e.target.value;
+    applyFilters();
+});
+
+function resetSearch() {
+    searchKeyword = '';
+    document.getElementById('searchInput').value = '';
+    applyFilters();
+}
+        window.onload = function() {
+            loadCurrentUser();
+            loadPenawaran();
+            filterByStatus('all');
+        };
+    </script>
+</body>
+</html>

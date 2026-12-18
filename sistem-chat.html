@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Team Chat - PT. EKAPERKASA REKABUANA</title>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    
+    <!-- Tailwind CSS & FontAwesome -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        /* Custom Scrollbar for Chat Area */
+        .chat-scroll::-webkit-scrollbar { width: 6px; }
+        .chat-scroll::-webkit-scrollbar-track { background: transparent; }
+        .chat-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .chat-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        /* Animasi Pesan Baru */
+        @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .msg-animate { animation: slideIn 0.3s ease-out forwards; }
+    </style>
+</head>
+<body class="bg-slate-50 h-screen flex overflow-hidden font-sans text-slate-800">
+
+    <!-- SIDEBAR DAFTAR TIM / CHANNEL -->
+    <aside class="w-72 bg-white border-r border-slate-200 flex flex-col hidden md:flex z-20 shadow-sm">
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 text-white w-8 h-8 rounded-lg flex items-center justify-center">
+                    <i class="fas fa-comments text-sm"></i>
+                </div>
+                <h1 class="font-bold text-slate-800 tracking-tight">Team Chat</h1>
+            </div>
+            <button onclick="createNewChannel()" class="text-slate-400 hover:text-blue-600 transition p-1" title="Buat Channel Baru">
+                <i class="fas fa-plus-circle text-lg"></i>
+            </button>
+        </div>
+
+        <div class="flex-grow overflow-y-auto py-2" id="channelList">
+            <!-- List Channel akan dimuat dari sini -->
+            <div class="px-5 py-3 text-xs font-bold text-slate-400 uppercase tracking-wider">Saluran Diskusi</div>
+            <div class="animate-pulse px-5 space-y-3">
+                <div class="h-8 bg-slate-100 rounded"></div>
+                <div class="h-8 bg-slate-100 rounded"></div>
+                <div class="h-8 bg-slate-100 rounded"></div>
+            </div>
+        </div>
+
+        <div class="p-4 border-t border-slate-100 bg-slate-50">
+            <a href="dashboard.html" class="flex items-center gap-2 text-slate-500 hover:text-red-600 transition text-sm font-medium">
+                <i class="fas fa-arrow-left"></i> Kembali ke Portal
+            </a>
+        </div>
+    </aside>
+
+    <!-- AREA CHAT UTAMA -->
+    <main class="flex-grow flex flex-col h-full relative">
+        
+        <!-- Header Channel Aktif -->
+        <header class="bg-white border-b border-slate-200 px-6 py-4 flex justify-between items-center shadow-sm z-10">
+            <div class="flex items-center gap-3">
+                <button class="md:hidden text-slate-500 mr-2" onclick="toggleSidebar()"><i class="fas fa-bars text-xl"></i></button>
+                <div>
+                    <h2 id="currentChannelName" class="font-bold text-lg text-slate-800"># general</h2>
+                    <p id="currentChannelDesc" class="text-xs text-slate-500">Diskusi umum tim EPR</p>
+                </div>
+            </div>
+            <div class="hidden sm:flex items-center gap-2 text-xs text-slate-400 bg-slate-100 px-3 py-1.5 rounded-full">
+                <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                <span id="onlineStatus">Online</span>
+            </div>
+        </header>
+
+        <!-- Kontainer Pesan -->
+        <div id="chatContainer" class="flex-grow overflow-y-auto p-6 space-y-4 chat-scroll bg-slate-50/50">
+            <div class="flex flex-col items-center justify-center h-full text-slate-400">
+                <i class="fas fa-spinner fa-spin text-2xl mb-2"></i>
+                <p>Memuat riwayat percakapan...</p>
+            </div>
+        </div>
+
+        <!-- Input Pesan -->
+        <div class="bg-white border-t border-slate-200 p-4">
+            <form id="chatForm" onsubmit="sendMessage(event)" class="flex items-end gap-3 max-w-5xl mx-auto">
+                <div class="flex-grow bg-slate-100 rounded-xl border border-slate-200 focus-within:border-blue-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-100 transition-all px-4 py-3">
+                    <textarea id="messageInput" rows="1" placeholder="Tulis pesan untuk tim..." 
+                        class="w-full bg-transparent outline-none resize-none text-sm text-slate-700 placeholder-slate-400"
+                        oninput="autoResize(this)"></textarea>
+                </div>
+                <button type="submit" id="btnSend" class="bg-blue-600 hover:bg-blue-700 text-white w-12 h-12 rounded-xl flex items-center justify-center transition shadow-md disabled:opacity-50 disabled:cursor-not-allowed">
+                    <i class="fas fa-paper-plane"></i>
+                </button>
+            </form>
+            <div class="max-w-5xl mx-auto mt-2 text-[10px] text-slate-400 text-right">
+                Terkirim sebagai <span id="userDisplay" class="font-bold text-slate-600">Guest</span>
+            </div>
+        </div>
+    </main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import { getDatabase, ref, push, onValue, query, orderByChild, limitToLast, set } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyA5BtvR1HQOgi4ZttTNflF8BRfxxL0klB0",
+    authDomain: "sistem-piutang-epr-52934.firebaseapp.com",
+    databaseURL: "https://sistem-piutang-epr-52934-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "sistem-piutang-epr-52934",
+    storageBucket: "sistem-piutang-epr-52934.firebasestorage.app",
+    messagingSenderId: "1087925532487",
+    appId: "1:1087925532487:web:a2f89cc91b17a9596a7e62"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+// State Global
+let currentChannelId = 'general';
+let currentUser = { name: 'Guest', role: 'Member', uid: 'guest_' + Math.floor(Math.random() * 1000) };
+let channelsData = {};
+let activeListeners = []; 
+
+const TEAM_WA_NUMBERS = {
+    'general': '6281234567890',
+    'teknisi': '6281987654321',
+    'keuangan': '6281122334455'
+};
+
+const defaultChannels = [
+    { id: 'general', name: 'General', desc: 'Diskusi umum & pengumuman tim' },
+    { id: 'teknisi', name: 'Teknisi Elevator', desc: 'Koordinasi maintenance & kerusakan lift' },
+    { id: 'keuangan', name: 'Keuangan & Admin', desc: 'Invoice, piutang & operasional kantor' }
+];
+
+// ============================================================
+// FUNGSI AUTO-RESIZE TEXTAREA
+// ============================================================
+function autoResize(el) {
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 150) + 'px';
+}
+
+// ============================================================
+// DETEKSI SESSION - MEMBACA KEY 'epr_session'
+// ============================================================
+window.addEventListener('load', () => {
+    console.log("🔍 Memulai deteksi session...");
+    
+    const allKeys = Object.keys(sessionStorage);
+    console.log(" Semua sessionStorage keys:", allKeys);
+    
+    // FORMAT UTAMA: epr_session (sesuai dengan index.html Anda)
+    const eprSession = sessionStorage.getItem('epr_session');
+    
+    if (eprSession) {
+        try {
+            const parsed = JSON.parse(eprSession);
+            console.log("✅ epr_session ditemukan:", parsed);
+            
+            currentUser = {
+                name: parsed.nama || parsed.username || 'User',
+                role: parsed.role || 'Member',
+                uid: parsed.username || 'user_' + Date.now()
+            };
+            
+            console.log("🎉 User berhasil dideteksi:", currentUser);
+            
+        } catch(e) {
+            console.error("❌ Gagal parse epr_session:", e);
+        }
+    }
+    // Fallback: format lain
+    else {
+        const sessionData = sessionStorage.getItem('sessionData');
+        const isLoggedIn = sessionStorage.getItem('isLoggedIn');
+        const username = sessionStorage.getItem('username');
+        
+        if (sessionData) {
+            try {
+                const parsed = JSON.parse(sessionData);
+                currentUser = {
+                    name: parsed.nama || parsed.username || 'User',
+                    role: parsed.role || 'Member',
+                    uid: parsed.username || parsed.nik || 'user_' + Date.now()
+                };
+            } catch(e) { console.warn("Gagal parse sessionData"); }
+        } else if (isLoggedIn === 'true' && username) {
+            currentUser = { name: username, role: 'Member', uid: username };
+        } else {
+            console.warn("⚠️ Tidak ada session yang valid!");
+        }
+    }
+    
+    // Update UI
+    const userDisplayEl = document.getElementById('userDisplay');
+    if (userDisplayEl) {
+        userDisplayEl.innerHTML = `Terkirim sebagai <b>${currentUser.name}</b> (${currentUser.role})`;
+    }
+    
+    console.log("📤 User final yang akan digunakan:", currentUser);
+    
+    initChat();
+});
+
+// ============================================================
+// FUNGSI CHAT
+// ============================================================
+async function initChat() {
+    const chRef = ref(db, 'chat_channels');
+    const snap = await new Promise(r => onValue(chRef, s => r(s), {onlyOnce:true}));
+    
+    if (!snap.exists()) {
+        defaultChannels.forEach(ch => set(ref(db, `chat_channels/${ch.id}`), ch));
+    }
+
+    onValue(chRef, snapshot => {
+        channelsData = {};
+        let html = '';
+        snapshot.forEach(child => {
+            const ch = child.val();
+            channelsData[ch.id] = ch;
+            const isActive = ch.id === currentChannelId ? 'bg-blue-50 text-blue-700 border-r-4 border-blue-600 font-semibold' : 'text-slate-600 hover:bg-slate-50';
+            const waIcon = TEAM_WA_NUMBERS[ch.id] ? '<i class="fab fa-whatsapp text-green-500 ml-auto"></i>' : '';
+            html += `<div onclick="switchChannel('${ch.id}')" class="cursor-pointer px-5 py-3 flex items-center gap-3 transition ${isActive}"><i class="fas fa-hashtag text-slate-400"></i><div class="flex-grow"><div class="text-sm">${ch.name}</div><div class="text-[10px] text-slate-400">${ch.desc}</div></div>${waIcon}</div>`;
+        });
+        document.getElementById('channelList').innerHTML = html;
+        
+        if(Object.keys(channelsData).length > 0 && !activeListeners.length) switchChannel(currentChannelId);
+    });
+}
+
+function switchChannel(id) {
+    if(!channelsData[id]) return;
+    currentChannelId = id;
+    activeListeners.forEach(off => off());
+    activeListeners = [];
+
+    const ch = channelsData[id];
+    document.getElementById('currentChannelName').innerText = `# ${ch.name}`;
+    document.getElementById('currentChannelDesc').innerText = ch.desc;
+    
+    initChat(); 
+    
+    const container = document.getElementById('chatContainer');
+    container.innerHTML = '<div class="flex flex-col items-center justify-center h-full text-slate-400"><i class="fas fa-spinner fa-spin text-2xl mb-2"></i><p>Memuat percakapan...</p></div>';
+
+    const msgRef = query(ref(db, `chat_messages/${id}`), orderByChild('timestamp'), limitToLast(50));
+    const offMsg = onValue(msgRef, snapshot => {
+        container.innerHTML = '';
+        if(!snapshot.exists()) {
+            container.innerHTML = '<div class="flex flex-col items-center justify-center h-full text-slate-400"><p>Belum ada pesan.</p></div>';
+            return;
+        }
+        snapshot.forEach(child => appendMessage(child.val()));
+        scrollToBottom();
+    });
+    activeListeners.push(offMsg);
+}
+
+function sendToWhatsapp() {
+    const targetNumber = TEAM_WA_NUMBERS[currentChannelId];
+    if (!targetNumber) {
+        alert("Nomor WhatsApp untuk channel ini belum dikonfigurasi.");
+        return;
+    }
+    const messages = Array.from(document.querySelectorAll('#chatContainer > div')).slice(-5);
+    let summaryText = `*LAPORAN CHAT EPR - #${channelsData[currentChannelId].name}*\n\n`;
+    messages.forEach(msgDiv => {
+        const sender = msgDiv.querySelector('.font-bold')?.innerText || 'System';
+        const text = msgDiv.querySelector('.rounded-2xl')?.innerText || '';
+        const time = msgDiv.querySelector('.text-\\[10px\\]')?.innerText || '';
+        summaryText += `[${time}] ${sender}: ${text}\n`;
+    });
+    summaryText += `\n_Dikirim dari Portal EPR_`;
+    const waLink = `https://wa.me/${targetNumber}?text=${encodeURIComponent(summaryText)}`;
+    window.open(waLink, '_blank');
+}
+
+function sendMessage(e) {
+    e.preventDefault();
+    const input = document.getElementById('messageInput');
+    const text = input.value.trim();
+    if(!text) return;
+
+    if(currentUser.name === 'Guest' || currentUser.uid.startsWith('guest_')) { 
+        alert("⚠️ Anda belum login! Silakan buka index.html dan login terlebih dahulu.");
+        return; 
+    }
+
+    const msgData = {
+        text: text,
+        sender: currentUser.name,
+        role: currentUser.role,
+        uid: currentUser.uid,
+        timestamp: Date.now(),
+        timeStr: new Date().toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit'})
+    };
+
+    push(ref(db, `chat_messages/${currentChannelId}`), msgData)
+    .then(() => {
+        input.value = '';
+        input.style.height = 'auto';
+    })
+    .catch(err => alert("Gagal kirim: " + err.message));
+}
+
+function appendMessage(msg) {
+    const isMe = msg.uid === currentUser.uid;
+    const align = isMe ? 'items-end' : 'items-start';
+    const bg = isMe ? 'bg-blue-600 text-white rounded-br-none' : 'bg-white border border-slate-200 text-slate-800 rounded-bl-none shadow-sm';
+    const metaColor = isMe ? 'text-blue-200' : 'text-slate-400';
+    
+    let badge = '';
+    if(msg.role === 'Super Admin') badge = '<span class="ml-2 px-1.5 bg-purple-100 text-purple-700 text-[9px] rounded font-bold">ADMIN</span>';
+    else if(msg.role.includes('Teknisi')) badge = '<span class="ml-2 px-1.5 bg-orange-100 text-orange-700 text-[9px] rounded font-bold">TEKNISI</span>';
+
+    const html = `
+    <div class="flex flex-col max-w-[80%] ${align} mb-3">
+        ${!isMe ? `<div class="text-[10px] font-bold text-slate-500 mb-1 ml-1">${msg.sender} ${badge}</div>` : ''}
+        <div class="px-4 py-2.5 rounded-2xl text-sm leading-relaxed break-words ${bg}">${escapeHtml(msg.text)}</div>
+        <div class="text-[10px] mt-1 px-1 ${metaColor} ${isMe?'mr-1':'ml-1'}">${msg.timeStr}</div>
+    </div>`;
+    
+    document.getElementById('chatContainer').insertAdjacentHTML('beforeend', html);
+}
+
+function scrollToBottom() { setTimeout(() => { const c = document.getElementById('chatContainer'); c.scrollTop = c.scrollHeight; }, 50); }
+function escapeHtml(t){ return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>'); }
+
+// ============================================================
+// EKSPOR FUNGSI KE WINDOW SCOPE (PENTING!)
+// Agar bisa dipanggil dari onclick di HTML
+// ============================================================
+window.switchChannel = switchChannel;
+window.sendToWhatsapp = sendToWhatsapp;
+window.sendMessage = sendMessage;
+window.autoResize = autoResize;
+window.initChat = initChat;
+
+// Event listener untuk textarea
+document.getElementById('messageInput').addEventListener('input', function() {
+    autoResize(this);
+});
+
+document.getElementById('messageInput').addEventListener('keydown', e => {
+    if(e.key==='Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(e); }
+});
+</script>
+</body>
+</html>

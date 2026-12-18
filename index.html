@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PT. EKAPERKASA REKABUANA</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .sidebar { transition: all 0.3s ease; }
+        .sidebar-link { transition: all 0.2s ease; }
+        .sidebar-link:hover { transform: translateX(4px); background: #f8fafc; }
+        .sidebar-link.active { 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+            color: white; 
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        .sidebar-link.active i { color: white; }
+        
+        .stat-card { transition: all 0.3s ease; }
+        .stat-card:hover { transform: translateY(-5px); box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.15); }
+        
+        @keyframes slideIn { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+        .animate-slide-in { animation: slideIn 0.4s ease-out; }
+        
+        .gradient-blue { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .gradient-green { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); }
+        .gradient-orange { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+        .gradient-purple { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+        .gradient-cyan { background: linear-gradient(135deg, #00c6ff 0%, #0072ff 100%); }
+        
+        .activity-item { border-left: 3px solid transparent; transition: all 0.2s ease; cursor: pointer; }
+        .activity-item:hover { border-left-color: #667eea; background: #f8fafc; transform: translateX(2px); }
+        
+        .spinner { border: 3px solid #f3f4f6; border-top: 3px solid #667eea; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 30; }
+        .sidebar-overlay.active { display: block; }
+        
+        .announcement-card { border-left: 4px solid #667eea; transition: all 0.3s ease; }
+        .announcement-card:hover { transform: translateX(4px); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+        .announcement-urgent { border-left-color: #ef4444; }
+        .announcement-info { border-left-color: #3b82f6; }
+        .announcement-success { border-left-color: #10b981; }
+        
+        .notif-dropdown { box-shadow: 0 10px 40px -10px rgba(0,0,0,0.2); animation: slideDown 0.3s ease-out; }
+        @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .new-log-badge { animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        .log-row { transition: all 0.15s ease; }
+        .log-row:hover { background: #f1f5f9; }
+        .log-row:hover .log-del-btn { opacity: 1; }
+        .log-del-btn { opacity: 0; transition: opacity 0.15s ease; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 min-h-screen">
+
+    <!-- ================= LOGIN SECTION ================= -->
+    <div id="loginSection" class="flex-grow flex items-center justify-center p-4 fade-in">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
+            <div class="bg-blue-600 p-8 text-center">
+                <div class="w-20 h-20 bg-white rounded-full mx-auto flex items-center justify-center mb-4 shadow-lg">
+                    <i class="fas fa-building text-3xl text-blue-600"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-white">PT. EKAPERKASA REKABUANA</h1>
+                <p class="text-blue-100 text-sm mt-1">Sistem Manajemen Terintegrasi</p>
+            </div>
+            
+            <form id="loginForm" class="p-8 space-y-5">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Username / NIK</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400"><i class="fas fa-user"></i></span>
+                        <input type="text" id="username" class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition" placeholder="Masukkan Username" required>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400"><i class="fas fa-lock"></i></span>
+                        <input type="password" id="password" class="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition" placeholder="••••••••" required>
+                    </div>
+                </div>
+                
+                <div id="loginError" class="hidden p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100 text-center"></div>
+
+                <button type="submit" id="btnLogin" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition duration-200 shadow-md flex items-center justify-center gap-2">
+                    MASUK SISTEM <i class="fas fa-arrow-right text-sm"></i>
+                </button>
+            </form>
+
+            <div class="px-8 pb-6 text-center">
+                <p class="text-sm text-gray-600">
+                    Belum punya akun? 
+                    <button onclick="showRegister()" class="text-blue-600 hover:text-blue-700 font-semibold hover:underline">Daftar disini</button>
+                </p>
+            </div>
+
+            <div class="bg-gray-50 p-4 text-center text-xs text-gray-400 border-t border-gray-100">
+                &copy; 2026 PT. Ekaperkasa Rekabuana. All rights reserved.
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= REGISTER SECTION ================= -->
+    <div id="registerSection" class="flex-grow flex items-center justify-center p-4 fade-in hidden">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
+            <div class="bg-emerald-600 p-8 text-center">
+                <div class="w-20 h-20 bg-white rounded-full mx-auto flex items-center justify-center mb-4 shadow-lg">
+                    <i class="fas fa-user-plus text-3xl text-emerald-600"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-white">Daftar Akun Baru</h1>
+                <p class="text-emerald-100 text-sm mt-1">Buat akun untuk mengakses sistem</p>
+            </div>
+            
+            <form id="registerForm" class="p-8 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nama Lengkap *</label>
+                    <input type="text" id="regNama" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none transition" placeholder="Nama Lengkap" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Username / NIK *</label>
+                    <input type="text" id="regUsername" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none transition" placeholder="Contoh: EPR001" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Role / Divisi *</label>
+                    <select id="regRole" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none transition bg-white" required>
+                        <option value="">Pilih Role</option>
+                        <option value="Member">Member / Karyawan</option>
+                        <option value="Teknisi">Teknisi</option>
+                        <option value="HRD">HRD</option>
+                        <option value="Keuangan">Keuangan</option>
+                        <option value="Operasional">Operasional</option>
+                        <option value="Super Admin">Super Admin</option>
+                        <option value="Admin Maintenance">Admin Maintenance</option>
+                        <option value="Admin Proyek">Admin Proyek</option>
+                        <option value="Admin Barang">Admin Barang</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                    <input type="email" id="regEmail" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none transition" placeholder="email@ekaperkasa.co.id">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Password / PIN *</label>
+                    <input type="password" id="regPassword" class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none transition" placeholder="Minimal 4 karakter" minlength="4" required>
+                </div>
+
+                <div id="registerError" class="hidden p-3 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100 text-center"></div>
+                <div id="registerSuccess" class="hidden p-3 bg-green-50 text-green-600 text-sm rounded-lg border border-green-100 text-center"></div>
+
+                <button type="submit" id="btnRegister" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 rounded-lg transition duration-200 shadow-md flex items-center justify-center gap-2">
+                    <i class="fas fa-user-plus"></i> DAFTAR SEKARANG
+                </button>
+            </form>
+
+            <div class="px-8 pb-6 text-center">
+                <p class="text-sm text-gray-600">
+                    Sudah punya akun? 
+                    <button onclick="showLogin()" class="text-emerald-600 hover:text-emerald-700 font-semibold hover:underline">Login disini</button>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= DASHBOARD SECTION ================= -->
+    <div id="dashboardSection" class="hidden min-h-screen bg-slate-50">
+        <div class="flex min-h-screen">
+            <div id="sidebarOverlay" class="sidebar-overlay" onclick="toggleSidebar()"></div>
+            
+            <!-- Sidebar -->
+            <aside id="sidebar" class="sidebar w-72 bg-white shadow-xl fixed h-full overflow-y-auto z-40 -translate-x-full lg:translate-x-0 lg:block">
+                <div class="p-6 border-b border-slate-100 sticky top-0 bg-white z-10">
+                    <div class="flex items-center gap-3">
+                        <div class="gradient-blue text-white p-2.5 rounded-xl shadow-lg"><i class="fas fa-building text-xl"></i></div>
+                        <div>
+                            <h1 class="font-bold text-slate-800 text-sm">PT. EKAPERKASA</h1>
+                            <p class="text-xs text-slate-500">REKABUANA</p>
+                        </div>
+                    </div>
+                </div>
+
+                <nav class="p-4 space-y-1">
+                    <div class="text-xs font-bold text-slate-400 uppercase tracking-wider px-3 py-2">Workspace</div>
+                    <a href="dashboard.html" class="sidebar-link active flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium">
+                        <i class="fas fa-chart-pie w-5"></i> Dashboard
+                    </a>
+                    <a href="sistem-task.html" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600">
+                        <i class="fas fa-check-square w-5"></i> Manajemen Task
+                    </a>
+                    <a href="sistem-penawaran.html" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600">
+                        <i class="fas fa-file-contract w-5"></i> Penawaran & Kontrak
+                    </a>
+                    <a href="sistem-penawaran-maintenance.html" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600">
+                        <i class="fas fa-tools w-5"></i> Penawaran Maintenance
+                    </a>		
+                    <a href="sistem-chat.html" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600">
+                        <i class="fas fa-comments w-5"></i> Team Chat
+                    </a>
+
+                    <div class="text-xs font-bold text-slate-400 uppercase tracking-wider px-3 py-2 mt-4">Teknisi</div>
+                    <a href="elevator_checkpoint.html" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600">
+                        <i class="fas fa-list-check w-5"></i> Checkpoint Elevator
+                    </a>
+                    <a href="escalator_checkpoint.html" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600">
+                        <i class="fas fa-stairs w-5"></i> Checkpoint Escalator
+                    </a>
+                    <a href="elevator_report(gearless).html" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600">
+                        <i class="fas fa-file-contract w-5"></i> Laporan Gearless
+                    </a>
+                    <a href="escalator_report.html" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600">
+                        <i class="fas fa-file-alt w-5"></i> Laporan Escalator
+                    </a>
+                    <a href="berita_acara.html" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600">
+                        <i class="fas fa-file-signature w-5"></i> Berita Acara
+                    </a>
+
+                    <div class="text-xs font-bold text-slate-400 uppercase tracking-wider px-3 py-2 mt-4">Keuangan & Arsip</div>
+                    <a href="sistem-customer.html" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600">
+                        <i class="fas fa-handshake w-5"></i> Customer & Piutang
+                    </a>
+                    <a href="sistem-piutang.html" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600">
+                        <i class="fas fa-money-bill-wave w-5"></i> Sistem Piutang
+                    </a>
+                    <a href="sistem-expense.html" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600">
+                        <i class="fas fa-receipt w-5"></i> Expense Report
+                    </a>
+                    <a href="sistem-transaksi.html" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600">
+                        <i class="fas fa-exchange-alt w-5"></i> Transaksi Bank
+                    </a>
+                    <a href="sistem-po-masuk.html" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600">
+                        <i class="fas fa-truck-loading w-5"></i> PO Masuk
+                    </a>
+                    <a href="sistem-stok.html" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600">
+                        <i class="fas fa-boxes w-5"></i> Stok Barang
+                    </a>
+                    <a href="Pesananbarang.html" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600">
+                        <i class="fas fa-file-invoice w-5"></i> Bon Pemesanan
+                    </a>
+                    <a href="suratpesanan.html" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600">
+                        <i class="fas fa-truck w-5"></i> Surat Pesanan
+                    </a>
+                    <a href="sistem-arsip.html" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600">
+                        <i class="fas fa-folder-open w-5"></i> Dokumen Arsip
+                    </a>
+
+                    <div class="text-xs font-bold text-slate-400 uppercase tracking-wider px-3 py-2 mt-4">System</div>
+                    <a href="sistem-user.html" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600">
+                        <i class="fas fa-user-shield w-5"></i> User Management
+                    </a>
+                    
+                    <a href="#" onclick="logout()" class="sidebar-link flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 mt-4 border border-red-100">
+                        <i class="fas fa-sign-out-alt w-5"></i> Keluar
+                    </a>
+                </nav>
+            </aside>
+
+            <!-- Main Content -->
+            <main class="flex-1 lg:ml-72">
+                <header class="bg-white shadow-sm border-b border-slate-200 sticky top-0 z-30">
+                    <div class="px-6 py-4 flex justify-between items-center">
+                        <div class="flex items-center gap-4">
+                            <button class="lg:hidden text-slate-600 hover:bg-slate-100 p-2 rounded-lg transition" onclick="toggleSidebar()">
+                                <i class="fas fa-bars text-xl"></i>
+                            </button>
+                            <div>
+                                <h2 class="text-2xl font-bold text-slate-800">Dashboard</h2>
+                                <p class="text-sm text-slate-500">Selamat datang kembali, <span id="userName" class="font-semibold text-slate-700">Admin</span> 👋</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <div class="relative">
+                                <button id="notifBellBtn" class="relative p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition">
+                                    <i class="fas fa-bell text-xl"></i>
+                                    <span id="notifBadge" class="hidden absolute -top-1 -right-1 bg-red-500 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center">0</span>
+                                </button>
+                                <div id="notifDropdown" class="hidden notif-dropdown absolute right-0 mt-3 w-96 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden" style="max-height: 500px;">
+                                    <div class="bg-gradient-to-r from-orange-500 to-amber-500 px-5 py-3 flex justify-between items-center">
+                                        <h3 class="text-white font-bold text-sm flex items-center gap-2"><i class="fas fa-hand-holding"></i> Peminjaman Menunggu</h3>
+                                        <button onclick="toggleNotifDropdown()" class="text-white/80 hover:text-white"><i class="fas fa-times"></i></button>
+                                    </div>
+                                    <div id="notifLoading" class="flex items-center justify-center py-8 text-slate-400">
+                                        <div class="spinner mr-2"></div><span>Memuat...</span>
+                                    </div>
+                                    <div id="notifList" class="hidden overflow-y-auto" style="max-height: 400px;"></div>
+                                    <div id="notifEmpty" class="hidden py-8 text-center text-slate-500">
+                                        <i class="fas fa-check-circle text-green-500 text-3xl mb-2"></i>
+                                        <p class="text-sm">Tidak ada peminjaman menunggu</p>
+                                    </div>
+                                    <div class="border-t border-slate-200 px-5 py-3 bg-slate-50 text-center">
+                                        <a href="sistem-stok.html" class="text-xs text-blue-600 hover:text-blue-700 font-medium"><i class="fas fa-external-link-alt mr-1"></i> Buka Halaman Stok</a>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-3 pl-4 border-l border-slate-200">
+                                <div class="text-right hidden sm:block">
+                                    <p class="text-sm font-semibold text-slate-800" id="headerUserName">Admin</p>
+                                    <p class="text-xs text-slate-500" id="headerUserRole">Super Admin</p>
+                                </div>
+                                <div id="userAvatar" class="w-10 h-10 gradient-blue rounded-full flex items-center justify-center text-white font-bold shadow-lg">
+                                    <i class="fas fa-user"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </header>
+
+                <div class="p-6 space-y-6">
+                    <div id="notifikasiTTDContainer" class="hidden animate-fade-in">
+                        <div class="bg-amber-50 border-l-4 border-amber-500 rounded-r-xl p-5 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                            <div class="flex items-start gap-4">
+                                <div class="bg-amber-100 text-amber-600 p-3 rounded-full flex-shrink-0 animate-pulse"><i class="fas fa-file-signature text-2xl"></i></div>
+                                <div>
+                                    <h3 class="font-bold text-amber-800 text-lg">Menunggu Tanda Tangan Anda</h3>
+                                    <p class="text-amber-700 text-sm mt-1">Terdapat <strong id="jumlahTTDPending" class="text-amber-900 text-base">0</strong> dokumen Bon Pemesanan yang menunggu persetujuan.</p>
+                                </div>
+                            </div>
+                            <a href="pesananbarang.html" class="bg-amber-600 hover:bg-amber-700 text-white px-5 py-2.5 rounded-lg font-semibold text-sm transition shadow-md flex items-center gap-2 flex-shrink-0">
+                                Lihat & TTD Sekarang <i class="fas fa-arrow-right"></i>
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <a href="sistem-task.html" class="stat-card bg-white rounded-2xl p-6 shadow-sm border border-slate-100 block">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="gradient-blue text-white p-3 rounded-xl shadow-lg"><i class="fas fa-tasks text-xl"></i></div>
+                                <span class="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-full"><i class="fas fa-arrow-up"></i> <span id="statTasksGrowth">0%</span></span>
+                            </div>
+                            <p class="text-sm text-slate-500 mb-1">Total Tasks</p>
+                            <h3 class="text-3xl font-bold text-slate-800" id="statTasks">0</h3>
+                            <p class="text-xs text-slate-400 mt-2"><span id="statTasksDone" class="font-semibold text-slate-600">0</span> selesai</p>
+                        </a>
+
+                        <a href="sistem-transaksi.html" class="stat-card bg-white rounded-2xl p-6 shadow-sm border border-slate-100 block" style="animation-delay: 0.1s">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="gradient-cyan text-white p-3 rounded-xl shadow-lg"><i class="fas fa-exchange-alt text-xl"></i></div>
+                                <span class="text-xs font-bold text-cyan-600 bg-cyan-50 px-2 py-1 rounded-full"><i class="fas fa-university"></i> Bank</span>
+                            </div>
+                            <p class="text-sm text-slate-500 mb-1">Transaksi Bank</p>
+                            <h3 class="text-3xl font-bold text-slate-800" id="statTransaksi">0</h3>
+                            <p class="text-xs text-slate-400 mt-2">Total transaksi tercatat</p>
+                        </a>
+
+                        <a href="sistem-chat.html" class="stat-card bg-white rounded-2xl p-6 shadow-sm border border-slate-100 block" style="animation-delay: 0.2s">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="gradient-purple text-white p-3 rounded-xl shadow-lg"><i class="fas fa-comments text-xl"></i></div>
+                                <span class="text-xs font-bold text-purple-600 bg-purple-50 px-2 py-1 rounded-full"><i class="fas fa-circle"></i> Live</span>
+                            </div>
+                            <p class="text-sm text-slate-500 mb-1">Team Chat</p>
+                            <h3 class="text-3xl font-bold text-slate-800" id="statChat">0</h3>
+                            <p class="text-xs text-slate-400 mt-2"><span id="statChannels" class="font-semibold text-slate-600">0</span> channel aktif</p>
+                        </a>
+
+                        <a href="sistem-piutang.html" class="stat-card bg-white rounded-2xl p-6 shadow-sm border border-slate-100 block" style="animation-delay: 0.3s">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="gradient-green text-white p-3 rounded-xl shadow-lg"><i class="fas fa-money-bill-wave text-xl"></i></div>
+                                <span class="text-xs font-bold text-green-600 bg-green-50 px-2 py-1 rounded-full"><i class="fas fa-arrow-up"></i> Keuangan</span>
+                            </div>
+                            <p class="text-sm text-slate-500 mb-1">Piutang</p>
+                            <h3 class="text-3xl font-bold text-slate-800" id="statPiutang">0</h3>
+                            <p class="text-xs text-slate-400 mt-2">Invoice belum lunas</p>
+                        </a>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2"><i class="fas fa-bullhorn text-amber-500"></i> Pengumuman</h3>
+                                <button onclick="openAnnouncementModal()" class="text-xs bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg font-medium transition"><i class="fas fa-plus mr-1"></i> Tambah</button>
+                            </div>
+                            <div id="announcementList" class="space-y-3 max-h-96 overflow-y-auto">
+                                <div class="flex items-center justify-center py-8 text-slate-400"><div class="spinner mr-3"></div><span>Memuat pengumuman...</span></div>
+                            </div>
+                        </div>
+
+                        <div id="activityLogCard" class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 hidden">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                                    <i class="fas fa-history text-blue-500"></i> Log Aktivitas User
+                                    <span id="logTotalBadge" class="bg-blue-100 text-blue-700 text-xs px-2 py-0.5 rounded-full font-bold">0</span>
+                                </h3>
+                                <div class="flex items-center gap-2">
+                                    <span id="liveIndicator" class="hidden w-2 h-2 bg-green-500 rounded-full new-log-badge"></span>
+                                    <button onclick="openLogModal()" class="text-xs text-blue-600 hover:text-blue-700 font-semibold bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition">
+                                        <i class="fas fa-expand-alt mr-1"></i> Lihat Semua
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="userActivityFeed" class="space-y-2 max-h-[500px] overflow-y-auto pr-1">
+                                <div class="flex items-center justify-center py-8 text-slate-400"><div class="spinner mr-3"></div><span>Memuat aktivitas...</span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+                            <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2"><i class="fas fa-bolt text-amber-500"></i> Aksi Cepat</h3>
+                            <div class="space-y-3">
+                                <a href="sistem-task.html" class="flex items-center gap-3 p-3 rounded-xl hover:bg-slate-50 transition group">
+                                    <div class="bg-blue-100 text-blue-600 p-2.5 rounded-lg group-hover:bg-blue-600 group-hover:text-white transition"><i class="fas fa-plus"></i></div>
+                                    <div class="flex-grow"><p class="font-semibold text-slate-800 text-sm">Task Baru</p><p class="text-xs text-slate-500">Buat task baru</p></div>
+                                    <i class="fas fa-chevron-right text-slate-400"></i>
+                                </a>
+                                <a href="sistem-piutang.html" class="flex items-center gap-3 p-3 rounded-xl hover:bg-slate-50 transition group">
+                                    <div class="bg-green-100 text-green-600 p-2.5 rounded-lg group-hover:bg-green-600 group-hover:text-white transition"><i class="fas fa-money-bill-wave"></i></div>
+                                    <div class="flex-grow"><p class="font-semibold text-slate-800 text-sm">Invoice Baru</p><p class="text-xs text-slate-500">Buat invoice piutang</p></div>
+                                    <i class="fas fa-chevron-right text-slate-400"></i>
+                                </a>
+                                <a href="sistem-chat.html" class="flex items-center gap-3 p-3 rounded-xl hover:bg-slate-50 transition group">
+                                    <div class="bg-purple-100 text-purple-600 p-2.5 rounded-lg group-hover:bg-purple-600 group-hover:text-white transition"><i class="fas fa-comments"></i></div>
+                                    <div class="flex-grow"><p class="font-semibold text-slate-800 text-sm">Team Chat</p><p class="text-xs text-slate-500">Diskusi tim</p></div>
+                                    <i class="fas fa-chevron-right text-slate-400"></i>
+                                </a>
+                                <a href="sistem-transaksi.html" class="flex items-center gap-3 p-3 rounded-xl hover:bg-slate-50 transition group">
+                                    <div class="bg-cyan-100 text-cyan-600 p-2.5 rounded-lg group-hover:bg-cyan-600 group-hover:text-white transition"><i class="fas fa-exchange-alt"></i></div>
+                                    <div class="flex-grow"><p class="font-semibold text-slate-800 text-sm">Transaksi Bank</p><p class="text-xs text-slate-500">Input arus kas</p></div>
+                                    <i class="fas fa-chevron-right text-slate-400"></i>
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="lg:col-span-2 bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2"><i class="fas fa-fire text-red-500"></i> Task Prioritas Tinggi</h3>
+                                <a href="sistem-task.html" class="text-xs text-blue-600 hover:text-blue-700 font-medium">Lihat Semua</a>
+                            </div>
+                            <div id="highPriorityTasks" class="space-y-3">
+                                <div class="flex items-center justify-center py-8 text-slate-400"><div class="spinner mr-3"></div><span>Memuat task...</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Modal Tambah Pengumuman -->
+    <div id="announcementModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4" style="backdrop-filter: blur(4px);">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden" style="animation: fadeIn 0.3s ease-out;">
+            <div class="gradient-blue px-6 py-4 flex justify-between items-center">
+                <h3 class="text-white font-bold text-lg flex items-center gap-2"><i class="fas fa-bullhorn"></i> Buat Pengumuman</h3>
+                <button onclick="closeAnnouncementModal()" class="text-white/80 hover:text-white transition"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <form id="announcementForm" onsubmit="saveAnnouncement(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Judul Pengumuman *</label>
+                    <input type="text" id="annTitle" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition" placeholder="Contoh: Rapat Mingguan">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Kategori *</label>
+                    <select id="annCategory" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition">
+                        <option value="info">ℹ️ Informasi Umum</option>
+                        <option value="urgent">🚨 Urgent / Penting</option>
+                        <option value="success">✅ Pengumuman Positif</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Isi Pengumuman *</label>
+                    <textarea id="annContent" rows="4" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition resize-none" placeholder="Tulis isi pengumuman..."></textarea>
+                </div>
+                <div class="flex gap-3 pt-4">
+                    <button type="button" onclick="closeAnnouncementModal()" class="flex-1 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition font-medium">Batal</button>
+                    <button type="submit" class="flex-1 px-4 py-2 gradient-blue hover:opacity-90 text-white rounded-lg transition font-medium shadow-lg"><i class="fas fa-paper-plane mr-2"></i>Publikasikan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL LOG AKTIVITAS LENGKAP -->
+    <div id="logModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4" style="backdrop-filter: blur(4px);">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col" style="max-height: 90vh; animation: fadeIn 0.3s ease-out;">
+            <div class="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-4 flex justify-between items-center flex-shrink-0">
+                <h3 class="text-white font-bold text-lg flex items-center gap-2">
+                    <i class="fas fa-history"></i> Log Aktivitas User
+                    <span id="logModalCount" class="bg-white/20 text-white text-xs px-2 py-0.5 rounded-full">0</span>
+                </h3>
+                <button onclick="closeLogModal()" class="text-white/80 hover:text-white transition"><i class="fas fa-times text-xl"></i></button>
+            </div>
+
+            <div class="px-6 py-3 border-b border-slate-200 flex flex-wrap gap-2 items-center justify-between flex-shrink-0 bg-slate-50">
+                <div class="relative flex-grow min-w-[200px]">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400"><i class="fas fa-search text-sm"></i></span>
+                    <input type="text" id="logSearchInput" oninput="renderLogModal()" class="w-full pl-9 pr-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm" placeholder="Cari nama user atau aktivitas...">
+                </div>
+                <button onclick="deleteAllLogs()" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-bold transition flex items-center gap-2 flex-shrink-0">
+                    <i class="fas fa-trash-alt"></i> Hapus Semua
+                </button>
+            </div>
+
+            <div id="logModalList" class="overflow-y-auto p-4 space-y-1 flex-grow">
+                <div class="flex items-center justify-center py-8 text-slate-400"><div class="spinner mr-3"></div><span>Memuat semua log...</span></div>
+            </div>
+
+            <div class="px-6 py-3 border-t border-slate-200 text-center flex-shrink-0 bg-slate-50">
+                <p class="text-xs text-slate-500"><i class="fas fa-info-circle mr-1"></i>Klik ikon 🗑️ pada baris untuk menghapus log tertentu.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyA5BtvR1HQOgi4ZttTNflF8BRfxxL0klB0",
+            authDomain: "sistem-piutang-epr-52934.firebaseapp.com",
+            databaseURL: "https://sistem-piutang-epr-52934-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "sistem-piutang-epr-52934",
+            storageBucket: "sistem-piutang-epr-52934.firebasestorage.app",
+            messagingSenderId: "1087925532487",
+            appId: "1:1087925532487:web:a2f89cc91b17a9596a7e62"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let pinjamPendingData = [];
+        let currentUserRole = '';
+        let currentUser = null;
+        let allLogsCache = [];
+
+        const loginSection = document.getElementById('loginSection');
+        const registerSection = document.getElementById('registerSection');
+        const dashboardSection = document.getElementById('dashboardSection');
+
+        window.onload = function() {
+            const savedSession = sessionStorage.getItem('epr_session');
+            if (savedSession) {
+                try {
+                    const userData = JSON.parse(savedSession);
+                    showDashboard(userData);
+                } catch(e) {
+                    sessionStorage.removeItem('epr_session');
+                }
+            }
+        };
+
+        function showRegister() {
+            loginSection.classList.add('hidden');
+            registerSection.classList.remove('hidden');
+            clearMessages();
+        }
+
+        function showLogin() {
+            registerSection.classList.add('hidden');
+            loginSection.classList.remove('hidden');
+            clearMessages();
+        }
+
+        function showDashboard(user) {
+    loginSection.classList.add('hidden');
+    registerSection.classList.add('hidden');
+    dashboardSection.classList.remove('hidden');
+    
+    currentUser = user;
+    updateUI(user.nama || user.username, user.role || 'Member');
+    
+    // ✅ INI YANG HILANG! Catat log saat login
+    logUserActivity('Login / Dashboard');
+    
+    loadDashboardData();
+}
+
+        function updateUI(name, role) {
+            document.getElementById('userName').textContent = name;
+            document.getElementById('headerUserName').textContent = name;
+            document.getElementById('headerUserRole').textContent = role;
+            const initials = name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+            const avatarEl = document.getElementById('userAvatar');
+            if (avatarEl) avatarEl.innerHTML = `<span class="text-sm font-bold">${initials}</span>`;
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+            document.getElementById('sidebarOverlay').classList.toggle('active');
+        }
+
+        function toggleNotifDropdown() {
+            document.getElementById('notifDropdown').classList.toggle('hidden');
+        }
+
+        function clearMessages() {
+            document.getElementById('loginError').classList.add('hidden');
+            document.getElementById('registerError').classList.add('hidden');
+            document.getElementById('registerSuccess').classList.add('hidden');
+        }
+
+        // ================= LOGIN =================
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            clearMessages();
+
+            const username = document.getElementById('username').value.trim();
+            const password = document.getElementById('password').value.trim();
+            const btnLogin = document.getElementById('btnLogin');
+
+            if (!username || !password) {
+                document.getElementById('loginError').textContent = 'Username dan password wajib diisi!';
+                document.getElementById('loginError').classList.remove('hidden');
+                return;
+            }
+
+            btnLogin.disabled = true;
+            btnLogin.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Memverifikasi...';
+
+            db.ref('users').orderByChild('username').equalTo(username).once('value')
+            .then(snapshot => {
+                if (!snapshot.exists()) {
+                    document.getElementById('loginError').textContent = 'Username tidak ditemukan. Silakan daftar terlebih dahulu.';
+                    document.getElementById('loginError').classList.remove('hidden');
+                    return;
+                }
+
+                let validUser = null;
+                snapshot.forEach(child => {
+                    const userData = child.val();
+                    if (userData.pin === password && userData.status !== 'Inactive') {
+                        validUser = {
+                            uid: child.key,
+                            username: userData.username,
+                            nama: userData.nama,
+                            role: userData.role || 'Member',
+                            email: userData.email || ''
+                        };
+                    }
+                });
+
+                if (validUser) {
+                    sessionStorage.setItem('epr_session', JSON.stringify(validUser));
+                    btnLogin.innerHTML = '<i class="fas fa-check"></i> Berhasil!';
+                    setTimeout(() => showDashboard(validUser), 500);
+                } else {
+                    document.getElementById('loginError').textContent = 'Password salah atau akun tidak aktif!';
+                    document.getElementById('loginError').classList.remove('hidden');
+                }
+            })
+            .catch(err => {
+                document.getElementById('loginError').textContent = 'Gagal terhubung: ' + err.message;
+                document.getElementById('loginError').classList.remove('hidden');
+            })
+            .finally(() => {
+                btnLogin.disabled = false;
+                btnLogin.innerHTML = 'MASUK SISTEM <i class="fas fa-arrow-right text-sm"></i>';
+            });
+        });
+
+        // ================= REGISTER =================
+        document.getElementById('registerForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            clearMessages();
+
+            const nama = document.getElementById('regNama').value.trim();
+            const username = document.getElementById('regUsername').value.trim();
+            const role = document.getElementById('regRole').value;
+            const email = document.getElementById('regEmail').value.trim();
+            const password = document.getElementById('regPassword').value.trim();
+            const btnRegister = document.getElementById('btnRegister');
+
+            if (!nama || !username || !role || !password) {
+                document.getElementById('registerError').textContent = 'Semua field bertanda * wajib diisi!';
+                document.getElementById('registerError').classList.remove('hidden');
+                return;
+            }
+
+            btnRegister.disabled = true;
+            btnRegister.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Mendaftarkan...';
+
+            db.ref('users').orderByChild('username').equalTo(username).once('value')
+            .then(snapshot => {
+                if (snapshot.exists()) {
+                    document.getElementById('registerError').textContent = 'Username/NIK sudah digunakan! Coba username lain.';
+                    document.getElementById('registerError').classList.remove('hidden');
+                    btnRegister.disabled = false;
+                    btnRegister.innerHTML = '<i class="fas fa-user-plus"></i> DAFTAR SEKARANG';
+                    return;
+                }
+
+                const newUser = {
+                    username: username,
+                    nama: nama,
+                    role: role,
+                    email: email,
+                    pin: password,
+                    status: 'Active',
+                    createdAt: Date.now()
+                };
+
+                return db.ref('users').push(newUser);
+            })
+            .then(() => {
+                document.getElementById('registerSuccess').textContent = '✅ Pendaftaran berhasil! Silakan login.';
+                document.getElementById('registerSuccess').classList.remove('hidden');
+                document.getElementById('registerForm').reset();
+                
+                setTimeout(() => {
+                    showLogin();
+                    document.getElementById('username').value = username;
+                    document.getElementById('password').focus();
+                }, 2000);
+            })
+            .catch(err => {
+                document.getElementById('registerError').textContent = 'Gagal mendaftar: ' + err.message;
+                document.getElementById('registerError').classList.remove('hidden');
+            })
+            .finally(() => {
+                btnRegister.disabled = false;
+                btnRegister.innerHTML = '<i class="fas fa-user-plus"></i> DAFTAR SEKARANG';
+            });
+        });
+
+        function logout() {
+            if(confirm('Yakin ingin logout?')) {
+                sessionStorage.removeItem('epr_session');
+                location.reload();
+            }
+        }
+
+        // ================= LOG AKTIVITAS =================
+        function logUserActivity(menuName) {
+            if (!currentUser) return;
+            const logData = {
+                user: currentUser.nama || currentUser.username,
+                role: currentUser.role || 'Member',
+                action: menuName,
+                timestamp: Date.now(),
+                date: new Date().toLocaleString('id-ID', { 
+                    day: 'numeric', month: 'short', year: 'numeric', 
+                    hour: '2-digit', minute: '2-digit', second: '2-digit'
+                })
+            };
+            db.ref('activity_logs').push(logData).catch(err => console.warn("⚠️ Gagal mencatat log:", err));
+        }
+
+        function loadUserActivityLogs() {
+            if (!currentUser || currentUser.role !== 'Super Admin') {
+                document.getElementById('activityLogCard').classList.add('hidden');
+                return;
+            }
+            
+            document.getElementById('activityLogCard').classList.remove('hidden');
+            document.getElementById('liveIndicator').classList.remove('hidden');
+            
+            const container = document.getElementById('userActivityFeed');
+            
+            db.ref('activity_logs').orderByChild('timestamp').limitToLast(200).on('value', snapshot => {
+                const logs = [];
+                snapshot.forEach(child => logs.push({ id: child.key, ...child.val() }));
+                logs.reverse();
+                
+                const badge = document.getElementById('logTotalBadge');
+                if (badge) badge.textContent = logs.length;
+                
+                if (logs.length === 0) {
+                    container.innerHTML = '<div class="text-center py-8 text-slate-400"><i class="fas fa-inbox text-4xl mb-2 text-slate-300"></i><p>Belum ada aktivitas</p></div>';
+                    return;
+                }
+                
+                container.innerHTML = logs.map((log, index) => {
+                    const isLogin = (log.action || '').includes('Login') || (log.action || '').includes('Dashboard');
+                    const icon = isLogin ? 'fa-sign-in-alt text-green-500' : 'fa-mouse-pointer text-blue-500';
+                    const actionText = isLogin ? 'Login / membuka Dashboard' : `membuka <span class="font-semibold text-blue-600">${log.action || '-'}</span>`;
+                    const isNew = index === 0 ? 'animate-slide-in' : '';
+                    
+                    return `
+                    <div class="activity-item flex items-start gap-3 p-3 rounded-lg ${isNew}" onclick="showLogDetail('${log.id}')">
+                        <div class="bg-slate-100 p-2 rounded-lg flex-shrink-0">
+                            <i class="fas ${icon}"></i>
+                        </div>
+                        <div class="flex-grow min-w-0">
+                            <p class="text-sm text-slate-700"><strong>${log.user || '?'}</strong> ${actionText}</p>
+                            <p class="text-xs text-slate-400 mt-1"><i class="far fa-clock mr-1"></i>${log.date || '-'}</p>
+                        </div>
+                        <button onclick="event.stopPropagation(); deleteLogInline('${log.id}')" 
+                            class="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded transition flex-shrink-0" 
+                            title="Hapus log ini">
+                            <i class="fas fa-trash text-xs"></i>
+                        </button>
+                    </div>`;
+                }).join('');
+            });
+        }
+
+        function showLogDetail(logId) {
+            const log = allLogsCache.find(l => l.id === logId);
+            
+            if (!log) {
+                db.ref('activity_logs/' + logId).once('value').then(snap => {
+                    const data = snap.val();
+                    if (!data) { alert('Log tidak ditemukan!'); return; }
+                    renderLogDetailModal({ id: logId, ...data });
+                });
+            } else {
+                renderLogDetailModal(log);
+            }
+        }
+
+        function renderLogDetailModal(log) {
+            if (!document.getElementById('logDetailModal')) {
+                const modal = document.createElement('div');
+                modal.id = 'logDetailModal';
+                modal.className = 'fixed inset-0 bg-black/50 hidden items-center justify-center z-[60] p-4';
+                modal.style.backdropFilter = 'blur(4px)';
+                modal.innerHTML = `
+                    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden" style="animation: fadeIn 0.3s ease-out;">
+                        <div class="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-4 flex justify-between items-center">
+                            <h3 class="text-white font-bold text-lg flex items-center gap-2"><i class="fas fa-info-circle"></i> Detail Aktivitas</h3>
+                            <button onclick="document.getElementById('logDetailModal').classList.add('hidden'); document.getElementById('logDetailModal').classList.remove('flex');" class="text-white/80 hover:text-white transition"><i class="fas fa-times text-xl"></i></button>
+                        </div>
+                        <div id="logDetailContent" class="p-6 space-y-3"></div>
+                        <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex gap-3">
+                            <button onclick="document.getElementById('logDetailModal').classList.add('hidden'); document.getElementById('logDetailModal').classList.remove('flex');" class="flex-1 px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg transition font-medium">Tutup</button>
+                            <button id="btnDeleteFromDetail" class="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition font-medium"><i class="fas fa-trash mr-2"></i>Hapus Log</button>
+                        </div>
+                    </div>`;
+                document.body.appendChild(modal);
+            }
+            
+            const isLogin = (log.action || '').includes('Login') || (log.action || '').includes('Dashboard');
+            const roleBg = log.role === 'Super Admin' ? 'bg-red-100 text-red-700' : log.role === 'Keuangan' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700';
+            
+            document.getElementById('logDetailContent').innerHTML = `
+                <div class="flex items-center gap-3 pb-3 border-b border-slate-100">
+                    <div class="w-12 h-12 gradient-blue rounded-full flex items-center justify-center text-white font-bold">
+                        ${(log.user || '?').substring(0, 2).toUpperCase()}
+                    </div>
+                    <div>
+                        <p class="font-bold text-slate-800">${log.user || 'Tidak diketahui'}</p>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded ${roleBg}">${log.role || 'Member'}</span>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3 pt-2">
+                    <div>
+                        <p class="text-xs text-slate-500 font-semibold uppercase">Aktivitas</p>
+                        <p class="text-sm text-slate-800 font-medium mt-1">${isLogin ? 'Login ke Sistem' : log.action || '-'}</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500 font-semibold uppercase">Waktu</p>
+                        <p class="text-sm text-slate-800 font-medium mt-1">${log.date || '-'}</p>
+                    </div>
+                </div>
+                <div class="pt-2">
+                    <p class="text-xs text-slate-500 font-semibold uppercase">ID Log</p>
+                    <p class="text-xs text-slate-600 font-mono mt-1 bg-slate-50 px-2 py-1 rounded">${log.id}</p>
+                </div>`;
+            
+            document.getElementById('btnDeleteFromDetail').onclick = function() {
+                if (!confirm('Hapus log ini?')) return;
+                db.ref('activity_logs/' + log.id).remove().then(() => {
+                    document.getElementById('logDetailModal').classList.add('hidden');
+                    document.getElementById('logDetailModal').classList.remove('flex');
+                    showNotification('✅ Log dihapus.', 'success');
+                });
+            };
+            
+            const modal = document.getElementById('logDetailModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function deleteLogInline(logId) {
+            if (!confirm('Hapus log aktivitas ini?')) return;
+            db.ref('activity_logs/' + logId).remove().then(() => {
+                showNotification('✅ Log dihapus.', 'success');
+                if (allLogsCache.length > 0) {
+                    allLogsCache = allLogsCache.filter(l => l.id !== logId);
+                    renderLogModal();
+                }
+            }).catch(err => alert('❌ Gagal: ' + err.message));
+        }
+
+        // ================= MODAL LOG BESAR =================
+        function openLogModal() {
+            document.getElementById('logModal').classList.remove('hidden');
+            document.getElementById('logModal').classList.add('flex');
+            document.getElementById('logSearchInput').value = '';
+            loadAllLogs();
+        }
+
+        function closeLogModal() {
+            document.getElementById('logModal').classList.add('hidden');
+            document.getElementById('logModal').classList.remove('flex');
+        }
+
+        function loadAllLogs() {
+    const listEl = document.getElementById('logModalList');
+    listEl.innerHTML = '<div class="flex items-center justify-center py-8 text-slate-400"><div class="spinner mr-3"></div><span>Memuat semua log...</span></div>';
+    
+    console.log('🔄 Memuat semua log dari Firebase...');
+    
+    db.ref('activity_logs').once('value', snapshot => {
+        console.log('📊 Snapshot received, numChildren:', snapshot.numChildren());
+        
+        allLogsCache = [];
+        
+        if (snapshot.exists()) {
+            snapshot.forEach(child => {
+                const data = child.val();
+                console.log('  - Log:', child.key, '|', data.user, '|', data.action);
+                allLogsCache.push({ id: child.key, ...data });
+            });
+        }
+        
+        // Reverse: terbaru di atas
+        allLogsCache.reverse();
+        
+        console.log('✅ Total log di cache:', allLogsCache.length);
+        
+        renderLogModal();
+    }).catch(err => {
+        console.error('❌ Gagal load logs:', err);
+        listEl.innerHTML = '<div class="text-center py-8 text-red-500"><i class="fas fa-exclamation-triangle text-3xl mb-2"></i><p>Gagal memuat: ' + err.message + '</p></div>';
+    });
+}
+
+function renderLogModal() {
+    const listEl = document.getElementById('logModalList');
+    const countEl = document.getElementById('logModalCount');
+    const keyword = (document.getElementById('logSearchInput').value || '').toLowerCase().trim();
+    
+    console.log('🎨 Rendering modal, total logs:', allLogsCache.length, '| keyword:', keyword);
+    
+    let logs = allLogsCache;
+    if (keyword) {
+        logs = logs.filter(l => 
+            String(l.user || '').toLowerCase().includes(keyword) ||
+            String(l.action || '').toLowerCase().includes(keyword) ||
+            String(l.role || '').toLowerCase().includes(keyword)
+        );
+    }
+    
+    if (countEl) countEl.textContent = logs.length;
+    
+    if (logs.length === 0) {
+        listEl.innerHTML = '<div class="text-center py-12 text-slate-400"><i class="fas fa-inbox text-5xl mb-3 text-slate-300"></i><p>' + (keyword ? 'Tidak ada log yang cocok dengan pencarian.' : 'Belum ada aktivitas tercatat.') + '</p></div>';
+        return;
+    }
+    
+    listEl.innerHTML = logs.map(log => {
+        const isLogin = (log.action || '').includes('Login') || (log.action || '').includes('Dashboard');
+        const icon = isLogin ? 'fa-sign-in-alt text-green-500' : 'fa-mouse-pointer text-blue-500';
+        const actionText = isLogin ? 'Login / membuka Dashboard' : `membuka <span class="font-semibold text-blue-600">${log.action || '-'}</span>`;
+        
+        // ✅ PERBAIKAN: roleBg (bukan roleBadge)
+        const role = String(log.role || 'Member');
+        const roleBg = role === 'Super Admin' ? 'bg-red-100 text-red-700' 
+                     : role === 'Keuangan' ? 'bg-emerald-100 text-emerald-700' 
+                     : 'bg-slate-100 text-slate-600';
+        
+        return `
+        <div class="log-row flex items-center gap-3 p-3 rounded-lg border border-slate-100">
+            <div class="bg-slate-100 p-2 rounded-lg flex-shrink-0 w-10 h-10 flex items-center justify-center">
+                <i class="fas ${icon}"></i>
+            </div>
+            <div class="flex-grow min-w-0">
+                <p class="text-sm text-slate-700 truncate"><strong>${log.user || '?'}</strong> ${actionText}</p>
+                <p class="text-xs text-slate-400 mt-0.5"><i class="far fa-clock mr-1"></i>${log.date || '-'}</p>
+            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded ${roleBg} flex-shrink-0">${role}</span>
+            <button onclick="deleteLog('${log.id}')" class="log-del-btn p-2 text-red-500 hover:bg-red-50 rounded-lg transition flex-shrink-0" title="Hapus log ini">
+                <i class="fas fa-trash text-sm"></i>
+            </button>
+        </div>`;
+    }).join('');
+    
+    console.log('✅ Rendered', logs.length, 'logs to modal');
+}
+        function deleteLog(logId) {
+            if (!confirm('Hapus log aktivitas ini?')) return;
+            db.ref('activity_logs/' + logId).remove().then(() => {
+                showNotification('✅ Log dihapus.', 'success');
+                loadAllLogs();
+            }).catch(err => alert('❌ Gagal: ' + err.message));
+        }
+
+        function deleteAllLogs() {
+            if (!confirm('⚠️ Yakin ingin menghapus SEMUA log aktivitas?\n\nTindakan ini tidak bisa dibatalkan.')) return;
+            if (!confirm('Konfirmasi sekali lagi: Hapus semua log?')) return;
+            
+            db.ref('activity_logs').remove().then(() => {
+                showNotification('✅ Semua log dihapus.', 'success');
+                allLogsCache = [];
+                renderLogModal();
+            }).catch(err => alert('❌ Gagal: ' + err.message));
+        }
+
+        // ================= DASHBOARD DATA =================
+        function loadDashboardData() {
+            loadTasks();
+            loadTransaksiStats();
+            loadPiutangStats();
+            loadChat();
+            loadAnnouncements();
+            checkTTDNotifications();
+            initNotifBell();
+            loadUserActivityLogs();
+        }
+
+        function initNotifBell() {
+            if (!currentUser || currentUser.role !== 'Super Admin') return;
+            
+            const bellBtn = document.getElementById('notifBellBtn');
+            const dropdown = document.getElementById('notifDropdown');
+            
+            bellBtn.addEventListener('click', function(e) { e.stopPropagation(); toggleNotifDropdown(); });
+            document.addEventListener('click', function(e) {
+                if (!dropdown.contains(e.target) && e.target !== bellBtn) dropdown.classList.add('hidden');
+            });
+            
+            db.ref('stok/peminjaman').orderByChild('status_approval').equalTo('pending').on('value', snap => {
+                pinjamPendingData = snap.val() ? Object.keys(snap.val()).map(k => ({id: k, ...snap.val()[k]})) : [];
+                updateNotifBadge(pinjamPendingData.length);
+                renderNotifList(pinjamPendingData);
+            });
+        }
+
+        function updateNotifBadge(count) {
+            const badge = document.getElementById('notifBadge');
+            if (!badge) return;
+            if (count > 0) {
+                badge.textContent = count > 99 ? '99+' : count;
+                badge.classList.remove('hidden');
+                badge.classList.add('flex');
+            } else {
+                badge.classList.add('hidden');
+                badge.classList.remove('flex');
+            }
+        }
+
+        function renderNotifList(list) {
+            const loadingEl = document.getElementById('notifLoading');
+            const listEl = document.getElementById('notifList');
+            const emptyEl = document.getElementById('notifEmpty');
+            if (loadingEl) loadingEl.classList.add('hidden');
+            
+            if (list.length === 0) {
+                if (listEl) listEl.classList.add('hidden');
+                if (emptyEl) emptyEl.classList.remove('hidden');
+                return;
+            }
+            if (emptyEl) emptyEl.classList.add('hidden');
+            if (listEl) {
+                listEl.classList.remove('hidden');
+                let html = '<div class="divide-y divide-slate-100">';
+                list.forEach((p, index) => {
+                    const waktu = p.tglPinjam ? new Date(p.tglPinjam).toLocaleDateString('id-ID', {day:'numeric', month:'short'}) : '-';
+                    html += `
+                        <div class="p-4 hover:bg-slate-50 transition ${index === 0 ? 'bg-orange-50' : ''}">
+                            <div class="flex items-start gap-3">
+                                <div class="bg-orange-100 text-orange-600 p-2 rounded-lg flex-shrink-0"><i class="fas fa-hand-holding text-sm"></i></div>
+                                <div class="flex-1 min-w-0">
+                                    <p class="font-semibold text-slate-800 text-sm truncate">${p.namaBarang || 'Tidak ada nama'}</p>
+                                    <p class="text-xs text-slate-600 mt-1"><i class="fas fa-user mr-1"></i>${p.peminjam || '-'}</p>
+                                    <div class="flex items-center gap-3 mt-2 text-xs text-slate-500">
+                                        <span><i class="fas fa-hashtag mr-1"></i>${p.jumlah || 0} unit</span>
+                                        <span><i class="fas fa-calendar mr-1"></i>${waktu}</span>
+                                    </div>
+                                    <div class="flex gap-2 mt-3">
+                                        <button onclick="doApprovePinjam('${p.id}', true)" class="flex-1 bg-green-500 hover:bg-green-600 text-white px-3 py-1.5 rounded-md text-xs font-bold transition shadow-sm"><i class="fas fa-check mr-1"></i>Approve</button>
+                                        <button onclick="doApprovePinjam('${p.id}', false)" class="flex-1 bg-red-500 hover:bg-red-600 text-white px-3 py-1.5 rounded-md text-xs font-bold transition shadow-sm"><i class="fas fa-times mr-1"></i>Tolak</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>`;
+                });
+                listEl.innerHTML = html + '</div>';
+            }
+        }
+
+        function doApprovePinjam(pinjamId, isApproved) {
+            if (!confirm(isApproved ? '✅ Setujui peminjaman ini?' : '❌ Tolak peminjaman ini?')) return;
+            const approverName = currentUser?.nama || currentUser?.role || 'Super Admin';
+            
+            db.ref().update({
+                [`stok/peminjaman/${pinjamId}/status_approval`]: isApproved ? 'approved' : 'rejected',
+                [`stok/peminjaman/${pinjamId}/approved_by`]: approverName,
+                [`stok/peminjaman/${pinjamId}/approved_at`]: new Date().toISOString()
+            }).catch(e => alert('Gagal: ' + e.message));
+        }
+
+        function loadTasks() {
+            db.ref('tasks').once('value', snapshot => {
+                const tasks = [];
+                snapshot.forEach(child => tasks.push({ id: child.key, ...child.val() }));
+                document.getElementById('statTasks').textContent = tasks.length;
+                document.getElementById('statTasksDone').textContent = tasks.filter(t => t.status === 'done' || t.status === 'Done').length;
+                renderHighPriorityTasks(tasks.filter(t => (t.priority === 'High' || t.priority === 'Urgent') && t.status !== 'done' && t.status !== 'Done').slice(0, 5));
+            });
+        }
+
+        function loadTransaksiStats() {
+            db.ref('transaksi').once('value', snapshot => {
+                let count = 0;
+                snapshot.forEach(() => count++);
+                document.getElementById('statTransaksi').textContent = count;
+            });
+        }
+
+        function loadPiutangStats() {
+            const tahun = new Date().getFullYear();
+            db.ref('piutang/' + tahun + '/data').once('value', snapshot => {
+                let count = 0;
+                snapshot.forEach(child => {
+                    if (child.val().status !== 'Lunas') count++;
+                });
+                document.getElementById('statPiutang').textContent = count;
+            });
+        }
+
+        function loadChat() {
+            db.ref('chat_channels').once('value', snapshot => { document.getElementById('statChannels').textContent = snapshot.size || 0; });
+            db.ref('chat_messages').once('value', snapshot => {
+                let total = 0;
+                snapshot.forEach(child => { total += child.numChildren ? child.numChildren() : 0; });
+                document.getElementById('statChat').textContent = total;
+            });
+        }
+
+        function loadAnnouncements() {
+            db.ref('announcements').orderByChild('createdAt').limitToLast(10).once('value', snapshot => {
+                const container = document.getElementById('announcementList');
+                const announcements = [];
+                snapshot.forEach(child => announcements.push({ id: child.key, ...child.val() }));
+                announcements.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                
+                if (announcements.length === 0) {
+                    container.innerHTML = '<div class="text-center py-8 text-slate-400"><i class="fas fa-bullhorn text-4xl mb-2 text-slate-300"></i><p>Belum ada pengumuman</p></div>';
+                    return;
+                }
+                container.innerHTML = announcements.map(ann => {
+                    const catClass = ann.category === 'urgent' ? 'announcement-urgent' : ann.category === 'success' ? 'announcement-success' : 'announcement-info';
+                    const catIcon = ann.category === 'urgent' ? 'fa-exclamation-triangle text-red-500' : ann.category === 'success' ? 'fa-check-circle text-green-500' : 'fa-info-circle text-blue-500';
+                    const catLabel = ann.category === 'urgent' ? 'URGENT' : ann.category === 'success' ? 'PENGUMUMAN' : 'INFO';
+                    const catBg = ann.category === 'urgent' ? 'bg-red-100 text-red-700' : ann.category === 'success' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700';
+                    return `
+                    <div class="announcement-card ${catClass} bg-slate-50 rounded-lg p-4">
+                        <div class="flex justify-between items-start mb-2">
+                            <div class="flex items-center gap-2"><i class="fas ${catIcon}"></i><h4 class="font-bold text-slate-800 text-sm">${ann.title}</h4></div>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded ${catBg}">${catLabel}</span>
+                        </div>
+                        <p class="text-xs text-slate-600 mb-2 line-clamp-2">${ann.content}</p>
+                        <div class="flex justify-between items-center">
+                            <span class="text-[10px] text-slate-400"><i class="fas fa-user mr-1"></i>${ann.author || 'Admin'} • ${getTimeAgo(ann.createdAt)}</span>
+                        </div>
+                    </div>`;
+                }).join('');
+            });
+        }
+
+        function renderHighPriorityTasks(tasks) {
+            const container = document.getElementById('highPriorityTasks');
+            if (!container) return;
+            if (tasks.length === 0) {
+                container.innerHTML = '<div class="text-center py-8 text-slate-400"><i class="fas fa-check-circle text-4xl mb-2 text-green-400"></i><p>Tidak ada task prioritas tinggi</p></div>';
+                return;
+            }
+            container.innerHTML = tasks.map(task => {
+                const color = task.priority === 'Urgent' ? 'red' : 'orange';
+                return `<div class="flex items-center gap-3 p-3 rounded-xl border border-slate-100 hover:border-${color}-300 transition">
+                    <div class="w-2 h-2 rounded-full bg-${color}-500"></div>
+                    <div class="flex-grow">
+                        <p class="font-semibold text-slate-800 text-sm">${task.title}</p>
+                        <p class="text-xs text-slate-500">${task.description || 'Tidak ada deskripsi'}</p>
+                    </div>
+                    <span class="text-xs font-bold px-2 py-1 rounded bg-${color}-100 text-${color}-700">${task.priority}</span>
+                </div>`;
+            }).join('');
+        }
+
+        function getTimeAgo(timestamp) {
+            if (!timestamp) return 'Waktu tidak diketahui';
+            const seconds = Math.floor((Date.now() - timestamp) / 1000);
+            if (seconds < 60) return 'Baru saja';
+            if (seconds < 3600) return Math.floor(seconds / 60) + ' menit lalu';
+            if (seconds < 86400) return Math.floor(seconds / 3600) + ' jam lalu';
+            return Math.floor(seconds / 86400) + ' hari lalu';
+        }
+
+        function checkTTDNotifications() {
+            if (!currentUser || (currentUser.role !== 'Super Admin' && currentUser.role !== 'Direktur')) return;
+            db.ref('bonpemesanan/data').once('value', snapshot => {
+                let count = 0;
+                if (snapshot.exists()) {
+                    snapshot.forEach(child => { if (child.val().status_ttd === 'Menunggu TTD Direktur') count++; });
+                }
+                const container = document.getElementById('notifikasiTTDContainer');
+                if (container) {
+                    if (count > 0) {
+                        document.getElementById('jumlahTTDPending').textContent = count;
+                        container.classList.remove('hidden');
+                    } else {
+                        container.classList.add('hidden');
+                    }
+                }
+            });
+        }
+
+        function openAnnouncementModal() { document.getElementById('announcementModal').classList.remove('hidden'); document.getElementById('announcementModal').classList.add('flex'); }
+        function closeAnnouncementModal() { document.getElementById('announcementModal').classList.add('hidden'); document.getElementById('announcementModal').classList.remove('flex'); }
+
+        function saveAnnouncement(event) {
+            event.preventDefault();
+            const author = currentUser?.nama || currentUser?.role || 'Admin';
+            
+            db.ref('announcements').push({
+                title: document.getElementById('annTitle').value,
+                category: document.getElementById('annCategory').value,
+                content: document.getElementById('annContent').value,
+                author: author,
+                createdAt: Date.now()
+            }).then(() => {
+                alert('✅ Pengumuman berhasil dipublikasikan!');
+                closeAnnouncementModal();
+                document.getElementById('announcementForm').reset();
+                loadAnnouncements();
+            }).catch(e => alert('Error: ' + e.message));
+        }
+
+        function showNotification(message, type) {
+            const notification = document.createElement('div');
+            notification.className = `fixed top-4 right-4 z-[99999] px-6 py-3 rounded-lg shadow-lg text-white font-medium fade-in ${
+                type === 'success' ? 'bg-green-600' : type === 'error' ? 'bg-red-600' : 'bg-blue-600'
+            }`;
+            notification.innerHTML = `<i class="fas fa-check-circle mr-2"></i>${message}`;
+            document.body.appendChild(notification);
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                notification.style.transition = 'opacity 0.3s';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>

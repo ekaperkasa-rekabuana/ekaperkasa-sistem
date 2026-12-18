@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Report - PT. EKAPERKASA REKABUANA</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+	 <script src="auth-helper.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen">
+
+    <header class="bg-white shadow-sm border-b border-slate-200 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center gap-4">
+                    <div class="bg-gradient-to-br from-purple-600 to-blue-600 text-white p-3 rounded-xl shadow-lg">
+                        <i class="fas fa-receipt text-2xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl font-bold text-slate-800">Expense Report</h1>
+                        <p class="text-sm text-slate-500">Catat pengeluaran perusahaan</p>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <a href="index.html" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition flex items-center gap-2">
+                        <i class="fas fa-home"></i> Home
+                    </a>
+                    <button onclick="openExportModal()" class="px-4 py-2 bg-gradient-to-r from-green-500 to-emerald-600 hover:opacity-90 text-white rounded-lg transition flex items-center gap-2 shadow-lg">
+                        <i class="fas fa-file-excel"></i> Export Excel
+                    </button>
+                    <button onclick="openModal()" class="px-4 py-2 bg-gradient-to-r from-purple-600 to-blue-600 hover:opacity-90 text-white rounded-lg transition flex items-center gap-2 shadow-lg">
+                        <i class="fas fa-plus"></i> Catat Expense
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- User Info dengan Role yang Benar -->
+        <div class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl p-4 mb-6 fade-in">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
+                        <i class="fas fa-user"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm opacity-90">Login sebagai</p>
+                        <p class="font-bold" id="userNameDisplay">Loading...</p>
+                    </div>
+                </div>
+                <div id="roleBadge" class="px-4 py-2 bg-yellow-400 text-yellow-900 rounded-full text-sm font-bold">
+                    <i class="fas fa-crown mr-1"></i>SUPER ADMIN
+		<!-- Setelah div roleBadge, tambahkan ini -->
+<div class="mt-2 text-xs opacity-80">
+    <i class="fas fa-info-circle mr-1"></i>
+    <span id="viewInfo">Menampilkan expense Anda</span>
+</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white rounded-xl p-6 shadow-sm fade-in">
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="bg-blue-100 text-blue-600 p-2 rounded-lg"><i class="fas fa-receipt"></i></div>
+                    <p class="text-sm text-slate-500">Total Expense</p>
+                </div>
+                <h3 class="text-3xl font-bold" id="statTotal">0</h3>
+            </div>
+            <div class="bg-white rounded-xl p-6 shadow-sm fade-in">
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="bg-green-100 text-green-600 p-2 rounded-lg"><i class="fas fa-money-bill"></i></div>
+                    <p class="text-sm text-slate-500">Total Amount</p>
+                </div>
+                <h3 class="text-3xl font-bold text-green-600" id="statAmount">Rp 0</h3>
+            </div>
+            <div class="bg-white rounded-xl p-6 shadow-sm fade-in">
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="bg-purple-100 text-purple-600 p-2 rounded-lg"><i class="fas fa-chart-pie"></i></div>
+                    <p class="text-sm text-slate-500">Rata-rata</p>
+                </div>
+                <h3 class="text-3xl font-bold text-purple-600" id="statAvg">Rp 0</h3>
+            </div>
+            <div class="bg-white rounded-xl p-6 shadow-sm fade-in">
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="bg-orange-100 text-orange-600 p-2 rounded-lg"><i class="fas fa-arrow-up"></i></div>
+                    <p class="text-sm text-slate-500">Tertinggi</p>
+                </div>
+                <h3 class="text-3xl font-bold text-orange-600" id="statMax">Rp 0</h3>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="bg-white rounded-xl p-4 shadow-sm mb-6">
+            <div class="flex flex-wrap gap-4 items-center justify-between mb-4">
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="setFilter('all')" class="filter-btn px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium" data-filter="all">
+                        <i class="fas fa-list mr-2"></i>Semua
+                    </button>
+                    <button onclick="setFilter('Operasional')" class="filter-btn px-4 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-medium" data-filter="Operasional">
+                        <i class="fas fa-cog mr-2"></i>Operasional
+                    </button>
+                    <button onclick="setFilter('Transport')" class="filter-btn px-4 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-medium" data-filter="Transport">
+                        <i class="fas fa-car mr-2"></i>Transport
+                    </button>
+                    <button onclick="setFilter('Makanan')" class="filter-btn px-4 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-medium" data-filter="Makanan">
+                        <i class="fas fa-utensils mr-2"></i>Makanan
+                    </button>
+                    <button onclick="setFilter('Lainnya')" class="filter-btn px-4 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-medium" data-filter="Lainnya">
+                        <i class="fas fa-ellipsis-h mr-2"></i>Lainnya
+                    </button>
+                </div>
+                <div class="flex flex-wrap gap-2 items-center">
+                    <label class="text-sm font-semibold text-slate-700"><i class="fas fa-calendar mr-1"></i>Periode:</label>
+                    <select id="monthFilter" onchange="applyFilter()" class="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                        <option value="all">Semua Bulan</option>
+                        <option value="0">Januari</option>
+                        <option value="1">Februari</option>
+                        <option value="2">Maret</option>
+                        <option value="3">April</option>
+                        <option value="4">Mei</option>
+                        <option value="5">Juni</option>
+                        <option value="6">Juli</option>
+                        <option value="7">Agustus</option>
+                        <option value="8">September</option>
+                        <option value="9">Oktober</option>
+                        <option value="10">November</option>
+                        <option value="11">Desember</option>
+                    </select>
+                    <select id="yearFilter" onchange="applyFilter()" class="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"></select>
+                    <button onclick="resetFilter()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-sm transition">
+                        <i class="fas fa-undo mr-1"></i>Reset
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Table -->
+        <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead class="bg-slate-50 border-b border-slate-200">
+                        <tr>
+                            <th class="px-6 py-4 text-left text-xs font-bold text-slate-600 uppercase">Tanggal</th>
+                            <th class="px-6 py-4 text-left text-xs font-bold text-slate-600 uppercase">Kategori</th>
+                            <th class="px-6 py-4 text-left text-xs font-bold text-slate-600 uppercase">Deskripsi</th>
+                            <th class="px-6 py-4 text-right text-xs font-bold text-slate-600 uppercase">Amount</th>
+                            <th class="px-6 py-4 text-left text-xs font-bold text-slate-600 uppercase">User</th>
+                            <th class="px-6 py-4 text-center text-xs font-bold text-slate-600 uppercase">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="expenseTableBody" class="divide-y divide-slate-100">
+                        <tr>
+                            <td colspan="6" class="px-6 py-12 text-center">
+                                <div class="flex flex-col items-center">
+                                    <div class="w-10 h-10 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mb-3"></div>
+                                    <p class="text-slate-500">Memuat data dari Firebase...</p>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div id="emptyState" class="hidden px-6 py-12 text-center">
+                <i class="fas fa-inbox text-6xl text-slate-300 mb-3"></i>
+                <p class="text-slate-500 mb-2">Belum ada expense</p>
+                <p class="text-xs text-slate-400">Klik tombol "Catat Expense" untuk menambah data</p>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Form -->
+    <div id="expenseModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 fade-in">
+            <h3 class="text-xl font-bold mb-4" id="modalTitle">Catat Expense Baru</h3>
+            <form id="expenseForm" onsubmit="saveExpense(event)" class="space-y-4">
+                <input type="hidden" id="expenseId">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold mb-2">Tanggal *</label>
+                        <input type="date" id="expenseDate" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold mb-2">Kategori *</label>
+                        <select id="expenseCategory" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+                            <option value="">Pilih</option>
+                            <option value="Operasional">⚙️ Operasional</option>
+                            <option value="Transport"> Transport</option>
+                            <option value="Makanan">🍽️ Makanan</option>
+                            <option value="Lainnya">📦 Lainnya</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-2">Deskripsi *</label>
+                    <textarea id="expenseDesc" rows="3" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none resize-none"></textarea>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-2">Amount (Rp) *</label>
+                    <input type="number" id="expenseAmount" required min="0" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <div class="flex gap-3 pt-4">
+                    <button type="button" onclick="closeModal()" class="flex-1 px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg transition">Batal</button>
+                    <button type="submit" class="flex-1 px-4 py-2 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-lg transition shadow-lg">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Export Modal -->
+    <div id="exportModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 fade-in">
+            <h3 class="text-xl font-bold mb-4">Export ke Excel</h3>
+            <div class="space-y-3 mb-4">
+                <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer transition">
+                    <input type="radio" name="exportType" value="all" checked class="w-4 h-4 text-green-600">
+                    <div>
+                        <p class="font-semibold text-sm">Semua Data</p>
+                        <p class="text-xs text-slate-500">Ekspor seluruh expense</p>
+                    </div>
+                </label>
+                <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer transition">
+                    <input type="radio" name="exportType" value="monthly" class="w-4 h-4 text-green-600">
+                    <div>
+                        <p class="font-semibold text-sm">Per Bulan</p>
+                        <p class="text-xs text-slate-500">Ekspor data bulan tertentu</p>
+                    </div>
+                </label>
+                <label class="flex items-center gap-3 p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer transition">
+                    <input type="radio" name="exportType" value="yearly" class="w-4 h-4 text-green-600">
+                    <div>
+                        <p class="font-semibold text-sm">Per Tahun</p>
+                        <p class="text-xs text-slate-500">Ekspor data tahun tertentu</p>
+                    </div>
+                </label>
+            </div>
+            <div id="exportMonthOption" class="hidden mb-4">
+                <label class="block text-sm font-semibold mb-2">Pilih Bulan:</label>
+                <select id="exportMonth" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none bg-white">
+                    <option value="0">Januari</option>
+                    <option value="1">Februari</option>
+                    <option value="2">Maret</option>
+                    <option value="3">April</option>
+                    <option value="4">Mei</option>
+                    <option value="5">Juni</option>
+                    <option value="6">Juli</option>
+                    <option value="7">Agustus</option>
+                    <option value="8">September</option>
+                    <option value="9">Oktober</option>
+                    <option value="10">November</option>
+                    <option value="11">Desember</option>
+                </select>
+            </div>
+            <div id="exportYearOption" class="hidden mb-4">
+                <label class="block text-sm font-semibold mb-2">Pilih Tahun:</label>
+                <select id="exportYear" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none bg-white"></select>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="closeExportModal()" class="flex-1 px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg transition">Batal</button>
+                <button onclick="doExport()" class="flex-1 px-4 py-2 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-lg transition shadow-lg">Download Excel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyA5BtvR1HQOgi4ZttTNflF8BRfxxL0klB0",
+            authDomain: "sistem-piutang-epr-52934.firebaseapp.com",
+            databaseURL: "https://sistem-piutang-epr-52934-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "sistem-piutang-epr-52934",
+            storageBucket: "sistem-piutang-epr-52934.firebasestorage.app",
+            messagingSenderId: "1087925532487",
+            appId: "1:1087925532487:web:a2f89cc91b17a9596a7e62"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let expenses = [];
+        let currentFilter = 'all';
+        let currentMonth = 'all';
+        let currentYear = new Date().getFullYear();
+        let currentUser = null;
+        const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+        // PERBAIKAN: Deteksi Role yang Benar
+        function loadCurrentUser() {
+            const session = sessionStorage.getItem('epr_session');
+            if (!session) { 
+                window.location.href = 'index.html'; 
+                return; 
+            }
+            try {
+                currentUser = JSON.parse(session);
+                const nama = currentUser.nama || currentUser.username || 'Unknown';
+                const role = currentUser.role || 'Member';
+                
+                // Tampilkan nama user
+                document.getElementById('userNameDisplay').textContent = nama + ' (' + role + ')';
+                
+                // PERBAIKAN: Set badge sesuai role yang sebenarnya
+                const roleBadge = document.getElementById('roleBadge');
+                if (role === 'Super Admin') {
+                    roleBadge.className = 'px-4 py-2 bg-yellow-400 text-yellow-900 rounded-full text-sm font-bold';
+                    roleBadge.innerHTML = '<i class="fas fa-crown mr-1"></i>SUPER ADMIN';
+                } else if (role === 'Keuangan') {
+                    roleBadge.className = 'px-4 py-2 bg-green-500 text-white rounded-full text-sm font-bold';
+                    roleBadge.innerHTML = '<i class="fas fa-money-bill mr-1"></i>KEUANGAN';
+                } else if (role === 'Admin') {
+                    roleBadge.className = 'px-4 py-2 bg-blue-500 text-white rounded-full text-sm font-bold';
+                    roleBadge.innerHTML = '<i class="fas fa-user-shield mr-1"></i>ADMIN';
+                } else {
+                    roleBadge.className = 'px-4 py-2 bg-slate-500 text-white rounded-full text-sm font-bold';
+                    roleBadge.innerHTML = '<i class="fas fa-user mr-1"></i>MEMBER';
+                }
+                
+// Tambahkan di akhir fungsi loadCurrentUser()
+var viewInfo = document.getElementById('viewInfo');
+if (viewInfo) {
+    if (currentUser.role === 'Super Admin') {
+        viewInfo.textContent = 'Super Admin: Menampilkan SEMUA expense';
+    } else {
+        viewInfo.textContent = 'Menampilkan expense milik Anda saja';
+    }
+}
+                console.log('User loaded:', currentUser);
+            } catch(e) { 
+                console.error('Error loading user:', e);
+                window.location.href = 'index.html'; 
+            }
+        }
+
+       function loadExpenses() {
+    db.ref('expense').on('value', function(snapshot) {
+        expenses = [];
+        if (snapshot.exists()) {
+            snapshot.forEach(function(child) {
+                var data = child.val();
+                
+                // PERBAIKAN: Hanya ambil expense milik user yang login
+                // (Kecuali Super Admin bisa lihat semua)
+                var userRole = currentUser.role || 'Member';
+                var createdBy = data.createdBy || '';
+                
+                if (userRole === 'Super Admin' || createdBy === currentUser.username) {
+                    expenses.push({ id: child.key, ...data });
+                }
+            });
+        }
+        populateYearFilter();
+        populateExportYearFilter();
+        renderExpenses();
+        updateStats();
+    }, function(error) {
+        console.error('Error loading expenses:', error);
+    });
+}
+
+        function populateYearFilter() {
+            const yearSelect = document.getElementById('yearFilter');
+            const currentYear = new Date().getFullYear();
+            let html = '<option value="all">Semua Tahun</option>';
+            [currentYear - 1, currentYear, currentYear + 1].forEach(function(year) {
+                html += '<option value="' + year + '"' + (year === currentYear ? ' selected' : '') + '>' + year + '</option>';
+            });
+            yearSelect.innerHTML = html;
+        }
+
+        function populateExportYearFilter() {
+            const yearSelect = document.getElementById('exportYear');
+            const currentYear = new Date().getFullYear();
+            let html = '';
+            [currentYear - 2, currentYear - 1, currentYear, currentYear + 1].forEach(function(year) {
+                html += '<option value="' + year + '"' + (year === currentYear ? ' selected' : '') + '>' + year + '</option>';
+            });
+            yearSelect.innerHTML = html;
+        }
+
+        function getFilteredData() {
+            return expenses.filter(function(e) {
+                if (currentFilter !== 'all' && e.category !== currentFilter) return false;
+                if (currentMonth !== 'all') {
+                    var date = new Date(e.date || e.tanggal);
+                    if (date.getMonth() !== parseInt(currentMonth)) return false;
+                }
+                if (currentYear !== 'all') {
+                    var date2 = new Date(e.date || e.tanggal);
+                    if (date2.getFullYear() !== parseInt(currentYear)) return false;
+                }
+                return true;
+            });
+        }
+
+        function applyFilter() {
+            currentMonth = document.getElementById('monthFilter').value;
+            currentYear = document.getElementById('yearFilter').value;
+            renderExpenses();
+            updateStats();
+        }
+
+        function resetFilter() {
+            currentFilter = 'all';
+            currentMonth = 'all';
+            currentYear = new Date().getFullYear();
+            document.getElementById('monthFilter').value = 'all';
+            document.getElementById('yearFilter').value = 'all';
+            
+            var buttons = document.querySelectorAll('.filter-btn');
+            buttons.forEach(function(btn) {
+                btn.classList.remove('bg-blue-600', 'text-white');
+                btn.classList.add('bg-slate-100', 'text-slate-700');
+            });
+            
+            var allBtn = document.querySelector('[data-filter="all"]');
+            if (allBtn) {
+                allBtn.classList.remove('bg-slate-100', 'text-slate-700');
+                allBtn.classList.add('bg-blue-600', 'text-white');
+            }
+            
+            renderExpenses();
+            updateStats();
+        }
+
+        function setFilter(category) {
+            currentFilter = category;
+            var buttons = document.querySelectorAll('.filter-btn');
+            buttons.forEach(function(btn) {
+                btn.classList.remove('bg-blue-600', 'text-white');
+                btn.classList.add('bg-slate-100', 'text-slate-700');
+            });
+            
+            var activeBtn = document.querySelector('[data-filter="' + category + '"]');
+            if (activeBtn) {
+                activeBtn.classList.remove('bg-slate-100', 'text-slate-700');
+                activeBtn.classList.add('bg-blue-600', 'text-white');
+            }
+            
+            applyFilter();
+        }
+
+        function updateStats() {
+            var filtered = getFilteredData();
+            var total = filtered.length;
+            var totalAmount = filtered.reduce(function(sum, e) { return sum + (parseFloat(e.amount) || 0); }, 0);
+            var avg = total > 0 ? totalAmount / total : 0;
+            var max = filtered.length > 0 ? Math.max.apply(null, filtered.map(function(e) { return parseFloat(e.amount) || 0; })) : 0;
+            
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statAmount').textContent = 'Rp ' + totalAmount.toLocaleString('id-ID');
+            document.getElementById('statAvg').textContent = 'Rp ' + Math.round(avg).toLocaleString('id-ID');
+            document.getElementById('statMax').textContent = 'Rp ' + max.toLocaleString('id-ID');
+        }
+
+        function renderExpenses() {
+            var tbody = document.getElementById('expenseTableBody');
+            var emptyState = document.getElementById('emptyState');
+            var filtered = getFilteredData();
+            
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            
+            emptyState.classList.add('hidden');
+            filtered.sort(function(a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+            
+            var html = '';
+            filtered.forEach(function(e) {
+                var dateStr = e.date || e.tanggal || '-';
+                var dateDisplay = dateStr !== '-' ? new Date(dateStr).toLocaleDateString('id-ID') : '-';
+                html += '<tr class="border-b hover:bg-slate-50 transition">' +
+                    '<td class="px-6 py-4 text-sm">' + dateDisplay + '</td>' +
+                    '<td class="px-6 py-4 text-sm"><span class="px-2 py-1 bg-slate-100 rounded text-xs font-medium">' + (e.category || '-') + '</span></td>' +
+                    '<td class="px-6 py-4 text-sm">' + (e.description || e.deskripsi || '-') + '</td>' +
+                    '<td class="px-6 py-4 text-sm text-right font-bold text-slate-800">Rp ' + parseInt(e.amount || 0).toLocaleString('id-ID') + '</td>' +
+                    '<td class="px-6 py-4 text-sm text-xs text-slate-600">' + (e.createdByName || e.createdBy || '-') + '</td>' +
+                    '<td class="px-6 py-4 text-center">' +
+                        '<button onclick="editExpense(\'' + e.id + '\')" class="p-2 text-blue-600 hover:bg-blue-50 rounded transition" title="Edit"><i class="fas fa-edit"></i></button>' +
+                        '<button onclick="deleteExpense(\'' + e.id + '\')" class="p-2 text-red-600 hover:bg-red-50 rounded transition" title="Hapus"><i class="fas fa-trash"></i></button>' +
+                    '</td>' +
+                '</tr>';
+            });
+            
+            tbody.innerHTML = html;
+        }
+
+        function openModal(id) {
+            document.getElementById('expenseModal').classList.remove('hidden');
+            document.getElementById('expenseModal').classList.add('flex');
+            document.getElementById('expenseForm').reset();
+            document.getElementById('expenseId').value = '';
+            
+            if (id) {
+                var expense = expenses.find(function(x) { return x.id === id; });
+                if (expense) {
+                    document.getElementById('modalTitle').textContent = 'Edit Expense';
+                    document.getElementById('expenseId').value = id;
+                    document.getElementById('expenseDate').value = expense.date || expense.tanggal || '';
+                    document.getElementById('expenseCategory').value = expense.category || '';
+                    document.getElementById('expenseDesc').value = expense.description || '';
+                    document.getElementById('expenseAmount').value = expense.amount || '';
+                }
+            } else {
+                document.getElementById('modalTitle').textContent = 'Catat Expense Baru';
+                document.getElementById('expenseDate').value = new Date().toISOString().split('T')[0];
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('expenseModal').classList.add('hidden');
+            document.getElementById('expenseModal').classList.remove('flex');
+        }
+
+        function saveExpense(e) {
+    e.preventDefault();
+    var id = document.getElementById('expenseId').value;
+    var data = {
+        date: document.getElementById('expenseDate').value,
+        category: document.getElementById('expenseCategory').value,
+        description: document.getElementById('expenseDesc').value,
+        amount: document.getElementById('expenseAmount').value,
+        updatedAt: Date.now(),
+        updatedBy: currentUser.username
+    };
+    
+    if (id) {
+        // Edit: pertahankan createdBy asli
+        var originalExpense = expenses.find(function(x) { return x.id === id; });
+        if (originalExpense) {
+            data.createdBy = originalExpense.createdBy;
+            data.createdByName = originalExpense.createdByName;
+        }
+        
+        db.ref('expense/' + id).update(data).then(function() {
+            closeModal();
+            alert('Expense berhasil diperbarui!');
+        }).catch(function(err) { 
+            alert('Gagal: ' + err.message); 
+        });
+    } else {
+        // Baru: set createdBy dari user yang login
+        data.createdBy = currentUser.username;
+        data.createdByName = currentUser.nama || currentUser.username;
+        data.createdAt = Date.now();
+        
+        db.ref('expense').push(data).then(function() {
+            closeModal();
+            alert('Expense berhasil dicatat!');
+        }).catch(function(err) { 
+            alert('Gagal: ' + err.message); 
+        });
+    }
+}
+
+        function editExpense(id) { 
+            openModal(id); 
+        }
+
+        function deleteExpense(id) {
+            if (confirm('Yakin ingin menghapus expense ini?')) {
+                db.ref('expense/' + id).remove().then(function() {
+                    alert('Expense dihapus!');
+                }).catch(function(err) { 
+                    alert('Gagal: ' + err.message); 
+                });
+            }
+        }
+
+        function openExportModal() {
+            if (expenses.length === 0) { 
+                alert('Tidak ada data untuk diekspor!'); 
+                return; 
+            }
+            document.getElementById('exportModal').classList.remove('hidden');
+            document.getElementById('exportModal').classList.add('flex');
+            document.getElementById('exportMonth').value = new Date().getMonth();
+        }
+
+        function closeExportModal() {
+            document.getElementById('exportModal').classList.add('hidden');
+            document.getElementById('exportModal').classList.remove('flex');
+        }
+
+        var radioButtons = document.querySelectorAll('input[name="exportType"]');
+        radioButtons.forEach(function(radio) {
+            radio.addEventListener('change', function() {
+                var monthOption = document.getElementById('exportMonthOption');
+                var yearOption = document.getElementById('exportYearOption');
+                if (this.value === 'monthly') {
+                    monthOption.classList.remove('hidden');
+                    yearOption.classList.remove('hidden');
+                } else if (this.value === 'yearly') {
+                    monthOption.classList.add('hidden');
+                    yearOption.classList.remove('hidden');
+                } else {
+                    monthOption.classList.add('hidden');
+                    yearOption.classList.add('hidden');
+                }
+            });
+        });
+
+        function doExport() {
+            var type = document.querySelector('input[name="exportType"]:checked').value;
+            var month = parseInt(document.getElementById('exportMonth').value);
+            var year = parseInt(document.getElementById('exportYear').value);
+            
+            var data = expenses.filter(function(e) {
+                if (type === 'monthly') {
+                    var d = new Date(e.date || e.tanggal);
+                    return d.getMonth() === month && d.getFullYear() === year;
+                } else if (type === 'yearly') {
+                    var d2 = new Date(e.date || e.tanggal);
+                    return d2.getFullYear() === year;
+                }
+                return true;
+            });
+            
+            if (data.length === 0) { 
+                alert('Tidak ada data yang sesuai filter!'); 
+                return; 
+            }
+            
+            var excelData = data.map(function(e, i) {
+                return {
+                    'No': i + 1,
+                    'Tanggal': new Date(e.date || e.tanggal).toLocaleDateString('id-ID'),
+                    'Kategori': e.category,
+                    'Deskripsi': e.description || e.deskripsi,
+                    'Amount (Rp)': parseFloat(e.amount) || 0,
+                    'User': e.createdByName || e.createdBy,
+                    'Tanggal Input': e.createdAt ? new Date(e.createdAt).toLocaleDateString('id-ID') : '-'
+                };
+            });
+            
+            var wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(excelData), 'Expense');
+            XLSX.writeFile(wb, 'Expense_' + new Date().toISOString().split('T')[0] + '.xlsx');
+            closeExportModal();
+            alert('Export berhasil! File Excel telah diunduh.');
+        }
+
+        window.onload = function() {
+            loadCurrentUser();
+            loadExpenses();
+        };
+    </script>
+</body>
+</html>

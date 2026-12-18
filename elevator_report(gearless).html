@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ELEVATOR SERVICE REPORT (TRACTION & GEARLESS)</title>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+  
+  <style>
+    * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
+    body { margin: 0; padding: 10px; background-color: #f0f0f0; font-size: 10px; }
+
+    .action-bar { display: flex; gap: 6px; max-width: 210mm; margin: 0 auto 8px auto; flex-wrap: wrap; }
+    .btn { flex: 1; min-width: 100px; padding: 10px; font-weight: bold; border: none; border-radius: 6px; color: white; cursor: pointer; font-size: 12px; text-align: center; }
+    .btn-back { background-color: #6c757d; } 
+    .btn-history { background-color: #17a2b8; }
+    .btn-save { background-color: #28a745; }
+    .btn-print { background-color: #0056b3; }
+
+    .edit-mode-banner { display: none; max-width: 210mm; margin: 0 auto 8px auto; padding: 6px 10px; background: #fff3cd; color: #856404; border: 1px solid #ffeeba; border-radius: 4px; font-weight: bold; font-size: 11px; text-align: center; }
+
+    .page-container { width: 210mm; min-height: 297mm; padding: 6mm 8mm; margin: auto; background: white; box-shadow: 0 0 5px rgba(0,0,0,0.2); }
+    @media print {
+      @page { size: A4 portrait; margin: 4mm; }
+      body { background: none; padding: 0; }
+      .page-container { width: 100%; height: 100%; padding: 0; box-shadow: none; }
+      .no-print { display: none !important; }
+      input[type="text"], textarea { border: none !important; background: transparent !important; }
+    }
+
+    .header-table, .form-header-table, .main-table, .sig-table { width: 100%; border-collapse: collapse; }
+    .header-title { font-weight: bold; font-size: 12px; }
+    .header-subtitle { font-size: 8px; color: #333; }
+    .form-header-table td { padding: 3px 4px; font-size: 11px; font-weight: bold; vertical-align: middle; }
+    .form-header-table input[type="text"] { width: 100%; border: 1px solid #ccc; border-radius: 3px; padding: 3px; font-size: 11px; height: 24px; }
+
+    .main-table th, .main-table td { border: 1px solid #000; padding: 1.5px 3px; vertical-align: middle; font-size: 8px; }
+    .main-table th { background-color: #f2f2f2; text-align: center; font-weight: bold; }
+    .text-center { text-align: center; }
+    input[type="text"] { width: 100%; border: 1px solid #ccc; border-radius: 2px; padding: 1px; font-size: 8px; }
+    input[type="radio"] { margin: 0 1px; cursor: pointer; }
+
+    .sig-table { margin-top: 5px; font-size: 8.5px; }
+    .sig-table td { border: 1px solid #000; text-align: center; width: 33.3%; padding: 4px; }
+    canvas { width: 100%; height: 35px; border: 1px dashed #ccc; touch-action: none; background: #fff; margin-bottom: 2px; }
+    .btn-clear { background-color: #dc3545; color: white; border: none; border-radius: 3px; padding: 2px 6px; font-size: 8px; cursor: pointer; margin-bottom: 3px; font-weight: bold; }
+    .btn-clear:hover { background-color: #bd2130; }
+    .legend-box { font-size: 8px; border: 1px solid #000; padding: 3px; margin-top: 4px; display: flex; justify-content: space-around; }
+
+    /* Modal & Riwayat Styling */
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 1000; padding: 20px; box-sizing: border-box; }
+    .modal-content { background: white; max-width: 600px; margin: 3% auto; padding: 15px; border-radius: 8px; max-height: 90vh; overflow-y: auto; font-size: 12px; }
+    
+    .filter-container { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; padding: 10px; background: #f8f9fa; border-radius: 6px; border: 1px solid #dee2e6; }
+    .filter-container label { font-weight: bold; font-size: 12px; margin-right: 4px; color: #495057; }
+    .filter-container select { padding: 6px 10px; border: 1px solid #ced4da; border-radius: 4px; font-size: 12px; background: white; cursor: pointer; }
+    .btn-filter { padding: 6px 12px; background: #17a2b8; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; }
+    .btn-filter-reset { padding: 6px 12px; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; }
+    
+    .month-group-header { background: linear-gradient(135deg, #17a2b8, #138496); color: white; padding: 8px 12px; border-radius: 6px; margin: 12px 0 8px 0; font-weight: bold; font-size: 13px; display: flex; justify-content: space-between; align-items: center; }
+    .month-group-header .count-badge { background: rgba(255,255,255,0.3); padding: 2px 8px; border-radius: 10px; font-size: 11px; }
+    
+    .history-item { border-left: 5px solid #17a2b8; padding: 10px; background: #fff; margin-bottom: 8px; border-radius: 4px; border: 1px solid #ddd; cursor: pointer; transition: 0.2s; }
+    .history-item:hover { background: #f8f9fa; transform: translateX(2px); }
+    .history-item.has-notes { border-left-color: #ffc107; background: #fffdf5; }
+    .history-item.has-notes:hover { background: #fff9e0; }
+    .note-badge { display: inline-block; background: #ffc107; color: #000; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: bold; margin-left: 6px; }
+    
+    .stats-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .stat-box { background: #f8f9fa; padding: 8px; border-radius: 6px; text-align: center; border: 1px solid #dee2e6; }
+    .stat-box .stat-value { font-size: 18px; font-weight: bold; color: #17a2b8; }
+    .stat-box .stat-label { font-size: 10px; color: #6c757d; text-transform: uppercase; }
+    .stat-box.has-notes-stat { background: #fffdf5; border-color: #ffc107; }
+    .stat-box.has-notes-stat .stat-value { color: #d39e00; }
+  </style>
+</head>
+<body>
+
+  <div class="action-bar no-print">
+    <a href="dashboard.html" class="btn btn-back">🔙 KEMBALI</a> 
+    <button class="btn btn-history" id="btnHistory">📜 RIWAYAT</button>
+    <button class="btn btn-save" id="btnSave">☁️ SIMPAN</button>
+    <button class="btn btn-print" onclick="window.print()">🖨️ CETAK</button>
+  </div>
+
+  <div id="editBanner" class="edit-mode-banner no-print">
+    ⚠️ ANDA SEDANG DALAM MODE EDIT LAPORAN (Perubahan akan memperbarui data yang dipilih di Riwayat)
+  </div>
+
+  <div class="page-container">
+    <table class="header-table" style="margin-bottom: 5px;">
+      <tr>
+        <td style="width: 10%; text-align: center; vertical-align: middle;">
+          <div style="width: 70px; height: 70px; margin: 0 auto;">
+            <img src="logo-epr.png" alt="EPR Logo" style="width: 100%; height: 100%; object-fit: contain;">
+          </div>
+        </td>
+        <td style="width: 58%; vertical-align: middle;">
+          <div class="header-title">PT. EKA PERKASA REKABUANA</div>
+          <div class="header-subtitle">Jln. Kapten Muslim, Komp. Millenium Plaza Ruko Blok B No. 5-6 Medan</div>
+          <div class="header-subtitle">Tlp. (061) 845 9292 (Hunting), Fax. (061) 845 9293</div>
+        </td>
+        <td style="width: 32%; text-align: right; vertical-align: middle;">
+          <div style="display: inline-block; border: 2px solid #000; border-radius: 4px; padding: 3px 6px; text-align: center; background: #fff; width: 135px;">
+            <div style="font-weight: bold; font-size: 8.5px; margin-bottom: 2px; letter-spacing: 0.5px;">NO. LAPORAN</div>
+            <div style="font-size: 11px; font-weight: bold; color: #d9534f; border-top: 1px solid #000; padding-top: 2px;">
+              Nº <span style="border-left: 1px solid #d9534f; margin: 0 4px;"></span> 
+              <input type="text" id="report_no" value="00001" style="border: none; width: 65px; font-weight: bold; color: #d9534f; font-size: 11px; text-align: center; background: transparent; outline: none;" />
+            </div>
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <div style="text-align: center; font-weight: bold; font-size: 10px; margin: 3px 0; text-decoration: underline;">
+      ELEVATOR SERVICE REPORT (TYPE TRACTION AND GEARLESS)
+    </div>
+
+    <table class="form-header-table" style="margin-bottom: 6px;">
+      <tr>
+        <td style="width: 15%;">Project No</td>
+        <td style="width: 2%; text-align: center;">:</td>
+        <td style="width: 33%;"><input type="text" id="project_no"></td>
+        <td style="width: 15%;">Tanggal</td>
+        <td style="width: 2%; text-align: center;">:</td>
+        <td style="width: 33%;"><input type="text" id="tanggal"></td>
+      </tr>
+      <tr>
+        <td>Project Name</td>
+        <td style="text-align: center;">:</td>
+        <td><input type="text" id="project_name" oninput="handleFormInput()"></td>
+        <td>Start / Finish</td>
+        <td style="text-align: center;">:</td>
+        <td><input type="text" id="start_finish" placeholder="08.00 / 12.00"></td>
+      </tr>
+      <tr>
+        <td>Spec/System</td>
+        <td style="text-align: center;">:</td>
+        <td><input type="text" id="spec_system"></td>
+        <td>Service ke</td>
+        <td style="text-align: center;">:</td>
+        <td><input type="text" id="service_ke"></td>
+      </tr>
+      <tr>
+        <td>Car No</td>
+        <td style="text-align: center;">:</td>
+        <td><input type="text" id="car_no"></td>
+        <td>Status</td>
+        <td style="text-align: center;">:</td>
+        <td><input type="text" id="status_val" placeholder="FM / KS / ..."></td>
+      </tr>
+      <tr>
+        <td>Type Elevator</td>
+        <td style="text-align: center;">:</td>
+        <td colspan="4"><input type="text" id="type_elevator" placeholder="Passenger / Service / Bed / ..."></td>
+      </tr>
+    </table>
+
+    <table style="width: 100%; border-collapse: collapse;">
+      <tr>
+        <td style="width: 50%; vertical-align: top; padding-right: 2px;">
+          <table class="main-table">
+            <thead>
+              <tr>
+                <th style="width: 6%;">No</th>
+                <th style="width: 44%;">Check Point</th>
+                <th style="width: 18%;">Kondisi<br><small>A B C</small></th>
+                <th style="width: 12%;">Periodik</th>
+                <th style="width: 20%;">Keterangan</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th colspan="5" style="text-align: left; background: #e0e0e0;">1. MACHINE ROOM</th></tr>
+              <tr><td class="text-center">1.1</td><td>Kondisi Ruangan Mesin</td><td class="text-center"><input type="radio" name="c1" value="A" checked>A <input type="radio" name="c1" value="B">B <input type="radio" name="c1" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c1"></td></tr>
+              <tr><td class="text-center">1.2</td><td>Lampu / Fan / AC</td><td class="text-center"><input type="radio" name="c2" value="A" checked>A <input type="radio" name="c2" value="B">B <input type="radio" name="c2" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c2"></td></tr>
+              <tr><td class="text-center">1.3</td><td>Handle</td><td class="text-center"><input type="radio" name="c3" value="A" checked>A <input type="radio" name="c3" value="B">B <input type="radio" name="c3" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c3"></td></tr>
+              <tr><td class="text-center">1.4</td><td>Lampu / MDB Control Panel</td><td class="text-center"><input type="radio" name="c4" value="A" checked>A <input type="radio" name="c4" value="B">B <input type="radio" name="c4" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c4"></td></tr>
+              <tr><td class="text-center">1.5</td><td>Governor</td><td class="text-center"><input type="radio" name="c5" value="A" checked>A <input type="radio" name="c5" value="B">B <input type="radio" name="c5" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c5"></td></tr>
+              <tr><td class="text-center" rowspan="5">1.6</td><td>Traction Machine - Gear</td><td class="text-center"><input type="radio" name="c6" value="A" checked>A <input type="radio" name="c6" value="B">B <input type="radio" name="c6" value="C">C</td><td class="text-center">3, 6, 9, 12</td><td><input type="text" id="cat_c6"></td></tr>
+              <tr><td>- Sheave</td><td class="text-center"><input type="radio" name="c7" value="A" checked>A <input type="radio" name="c7" value="B">B <input type="radio" name="c7" value="C">C</td><td class="text-center">1, 7</td><td><input type="text" id="cat_c7"></td></tr>
+              <tr><td>- Bearing</td><td class="text-center"><input type="radio" name="c8" value="A" checked>A <input type="radio" name="c8" value="B">B <input type="radio" name="c8" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c8"></td></tr>
+              <tr><td>- Brake</td><td class="text-center"><input type="radio" name="c9" value="A" checked>A <input type="radio" name="c9" value="B">B <input type="radio" name="c9" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c9"></td></tr>
+              <tr><td>- Gear Oil</td><td class="text-center"><input type="radio" name="c10" value="A" checked>A <input type="radio" name="c10" value="B">B <input type="radio" name="c10" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c10"></td></tr>
+              <tr><td class="text-center">1.7</td><td>Motor</td><td class="text-center"><input type="radio" name="c11" value="A" checked>A <input type="radio" name="c11" value="B">B <input type="radio" name="c11" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c11"></td></tr>
+              <tr><td class="text-center">1.8</td><td>Car Governor</td><td class="text-center"><input type="radio" name="c12" value="A" checked>A <input type="radio" name="c12" value="B">B <input type="radio" name="c12" value="C">C</td><td class="text-center">1, 9</td><td><input type="text" id="cat_c12"></td></tr>
+              <tr><td class="text-center">1.9</td><td>Inverter / Control Panel</td><td class="text-center"><input type="radio" name="c13" value="A" checked>A <input type="radio" name="c13" value="B">B <input type="radio" name="c13" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c13"></td></tr>
+
+              <tr><th colspan="5" style="text-align: left; background: #e0e0e0;">2. ARD</th></tr>
+              <tr><td class="text-center">2.1</td><td>Run</td><td class="text-center"><input type="radio" name="c14" value="A" checked>A <input type="radio" name="c14" value="B">B <input type="radio" name="c14" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c14"></td></tr>
+              <tr><td class="text-center">2.2</td><td>Battery</td><td class="text-center"><input type="radio" name="c15" value="A" checked>A <input type="radio" name="c15" value="B">B <input type="radio" name="c15" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c15"></td></tr>
+
+              <tr><th colspan="5" style="text-align: left; background: #e0e0e0;">3. IN CAR</th></tr>
+              <tr><td class="text-center">3.1</td><td>Kondisi Car Wall & Ceiling</td><td class="text-center"><input type="radio" name="c16" value="A" checked>A <input type="radio" name="c16" value="B">B <input type="radio" name="c16" value="C">C</td><td class="text-center">2, 5, 8, 11</td><td><input type="text" id="cat_c16"></td></tr>
+              <tr><td class="text-center">3.2</td><td>Fan Switch</td><td class="text-center"><input type="radio" name="c17" value="A" checked>A <input type="radio" name="c17" value="B">B <input type="radio" name="c17" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c17"></td></tr>
+              <tr><td class="text-center">3.3</td><td>Open & Close Limit Switch</td><td class="text-center"><input type="radio" name="c18" value="A" checked>A <input type="radio" name="c18" value="B">B <input type="radio" name="c18" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c18"></td></tr>
+              <tr><td class="text-center">3.4</td><td>Safety Edge / Ray / Beam</td><td class="text-center"><input type="radio" name="c19" value="A" checked>A <input type="radio" name="c19" value="B">B <input type="radio" name="c19" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c19"></td></tr>
+              <tr><td class="text-center">3.5</td><td>Button / OPB Wall & Indicator</td><td class="text-center"><input type="radio" name="c20" value="A" checked>A <input type="radio" name="c20" value="B">B <input type="radio" name="c20" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c20"></td></tr>
+              <tr><td class="text-center">3.6</td><td>Interphone</td><td class="text-center"><input type="radio" name="c21" value="A" checked>A <input type="radio" name="c21" value="B">B <input type="radio" name="c21" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c21"></td></tr>
+              <tr><td class="text-center">3.7</td><td>Emergency Lamp</td><td class="text-center"><input type="radio" name="c22" value="A" checked>A <input type="radio" name="c22" value="B">B <input type="radio" name="c22" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c22"></td></tr>
+              <tr><td class="text-center">3.8</td><td>Kebersihan Sill Hall & Sill Car</td><td class="text-center"><input type="radio" name="c23" value="A" checked>A <input type="radio" name="c23" value="B">B <input type="radio" name="c23" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c23"></td></tr>
+
+              <tr><th colspan="5" style="text-align: left; background: #e0e0e0;">4. ON CAR</th></tr>
+              <tr><td class="text-center">4.1</td><td>Emergency Exit Switch</td><td class="text-center"><input type="radio" name="c24" value="A" checked>A <input type="radio" name="c24" value="B">B <input type="radio" name="c24" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c24"></td></tr>
+              <tr><td class="text-center">4.2</td><td>Car Door Operator</td><td class="text-center"><input type="radio" name="c25" value="A" checked>A <input type="radio" name="c25" value="B">B <input type="radio" name="c25" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c25"></td></tr>
+              <tr><td class="text-center">4.3</td><td>Step Threshold ke Header</td><td class="text-center"><input type="radio" name="c26" value="A" checked>A <input type="radio" name="c26" value="B">B <input type="radio" name="c26" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c26"></td></tr>
+              <tr><td class="text-center">4.4</td><td>Top Car Emer. Stop</td><td class="text-center"><input type="radio" name="c27" value="A" checked>A <input type="radio" name="c27" value="B">B <input type="radio" name="c27" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c27"></td></tr>
+              <tr><td class="text-center">4.5</td><td>Sill</td><td class="text-center"><input type="radio" name="c28" value="A" checked>A <input type="radio" name="c28" value="B">B <input type="radio" name="c28" value="C">C</td><td class="text-center">5, 11</td><td><input type="text" id="cat_c28"></td></tr>
+            </tbody>
+          </table>
+        </td>
+
+        <td style="width: 50%; vertical-align: top; padding-left: 2px;">
+          <table class="main-table">
+            <thead>
+              <tr>
+                <th style="width: 6%;">No</th>
+                <th style="width: 44%;">Check Point</th>
+                <th style="width: 18%;">Kondisi<br><small>A B C</small></th>
+                <th style="width: 12%;">Periodik</th>
+                <th style="width: 20%;">Keterangan</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th colspan="5" style="text-align: left; background: #e0e0e0;">4. ON CAR (Lanjutan)</th></tr>
+              <tr><td class="text-center">4.6</td><td>Gov Rope & Safety Switch</td><td class="text-center"><input type="radio" name="c29" value="A" checked>A <input type="radio" name="c29" value="B">B <input type="radio" name="c29" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c29"></td></tr>
+              <tr><td class="text-center">4.7</td><td>Guide Roller & Shoe</td><td class="text-center"><input type="radio" name="c30" value="A" checked>A <input type="radio" name="c30" value="B">B <input type="radio" name="c30" value="C">C</td><td class="text-center">1, 4, 7, 10</td><td><input type="text" id="cat_c30"></td></tr>
+              <tr><td class="text-center">4.8</td><td>Main Rope</td><td class="text-center"><input type="radio" name="c31" value="A" checked>A <input type="radio" name="c31" value="B">B <input type="radio" name="c31" value="C">C</td><td class="text-center">4, 10</td><td><input type="text" id="cat_c31"></td></tr>
+              <tr><td class="text-center">4.9</td><td>CWT Weight</td><td class="text-center"><input type="radio" name="c32" value="A" checked>A <input type="radio" name="c32" value="B">B <input type="radio" name="c32" value="C">C</td><td class="text-center">6</td><td><input type="text" id="cat_c32"></td></tr>
+              <tr><td class="text-center">4.10</td><td>Guide Rail & Bracket</td><td class="text-center"><input type="radio" name="c33" value="A" checked>A <input type="radio" name="c33" value="B">B <input type="radio" name="c33" value="C">C</td><td class="text-center">3, 6, 9, 12</td><td><input type="text" id="cat_c33"></td></tr>
+              <tr><td class="text-center">4.11</td><td>CWT Sheave</td><td class="text-center"><input type="radio" name="c34" value="A" checked>A <input type="radio" name="c34" value="B">B <input type="radio" name="c34" value="C">C</td><td class="text-center">1, 7</td><td><input type="text" id="cat_c34"></td></tr>
+              <tr><td class="text-center">4.12</td><td>Top Limit Switch</td><td class="text-center"><input type="radio" name="c35" value="A" checked>A <input type="radio" name="c35" value="B">B <input type="radio" name="c35" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c35"></td></tr>
+              <tr><td class="text-center">4.13</td><td>Hatch Door & Sill</td><td class="text-center"><input type="radio" name="c36" value="A" checked>A <input type="radio" name="c36" value="B">B <input type="radio" name="c36" value="C">C</td><td class="text-center">5, 11</td><td><input type="text" id="cat_c36"></td></tr>
+              <tr><td class="text-center">4.14</td><td>Door Interlock Switch</td><td class="text-center"><input type="radio" name="c37" value="A" checked>A <input type="radio" name="c37" value="B">B <input type="radio" name="c37" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c37"></td></tr>
+              <tr><td class="text-center">4.15</td><td>Hanger Car</td><td class="text-center"><input type="radio" name="c38" value="A" checked>A <input type="radio" name="c38" value="B">B <input type="radio" name="c38" value="C">C</td><td class="text-center">1, 4, 7, 10</td><td><input type="text" id="cat_c38"></td></tr>
+              <tr><td class="text-center">4.16</td><td>T.C Cable</td><td class="text-center"><input type="radio" name="c39" value="A" checked>A <input type="radio" name="c39" value="B">B <input type="radio" name="c39" value="C">C</td><td class="text-center">8</td><td><input type="text" id="cat_c39"></td></tr>
+              <tr><td class="text-center">4.17</td><td>Kondisi Hoistway</td><td class="text-center"><input type="radio" name="c40" value="A" checked>A <input type="radio" name="c40" value="B">B <input type="radio" name="c40" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c40"></td></tr>
+
+              <tr><th colspan="5" style="text-align: left; background: #e0e0e0;">5. HALL PART</th></tr>
+              <tr><td class="text-center">5.1</td><td>Hall Button & Indicator</td><td class="text-center"><input type="radio" name="c41" value="A" checked>A <input type="radio" name="c41" value="B">B <input type="radio" name="c41" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c41"></td></tr>
+              <tr><td class="text-center">5.2</td><td>Hatch Door Key</td><td class="text-center"><input type="radio" name="c42" value="A" checked>A <input type="radio" name="c42" value="B">B <input type="radio" name="c42" value="C">C</td><td class="text-center">1, 4, 7, 10</td><td><input type="text" id="cat_c42"></td></tr>
+
+              <tr><th colspan="5" style="text-align: left; background: #e0e0e0;">6. PIT</th></tr>
+              <tr><td class="text-center">6.1</td><td>Pit Switch & Lampu</td><td class="text-center"><input type="radio" name="c43" value="A" checked>A <input type="radio" name="c43" value="B">B <input type="radio" name="c43" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c43"></td></tr>
+              <tr><td class="text-center">6.2</td><td>Buffer & Switch</td><td class="text-center"><input type="radio" name="c44" value="A" checked>A <input type="radio" name="c44" value="B">B <input type="radio" name="c44" value="C">C</td><td class="text-center">1, 4, 7, 10</td><td><input type="text" id="cat_c44"></td></tr>
+              <tr><td class="text-center">6.3</td><td>Gov Rope & Tension Sheave</td><td class="text-center"><input type="radio" name="c45" value="A" checked>A <input type="radio" name="c45" value="B">B <input type="radio" name="c45" value="C">C</td><td class="text-center">4, 10</td><td><input type="text" id="cat_c45"></td></tr>
+              <tr><td class="text-center">6.4</td><td>Kondisi Pit</td><td class="text-center"><input type="radio" name="c46" value="A" checked>A <input type="radio" name="c46" value="B">B <input type="radio" name="c46" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c46"></td></tr>
+              <tr><td class="text-center">6.5</td><td>Down Limit Switch</td><td class="text-center"><input type="radio" name="c47" value="A" checked>A <input type="radio" name="c47" value="B">B <input type="radio" name="c47" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c47"></td></tr>
+              <tr><td class="text-center">6.6</td><td>Sheave Bawah Car</td><td class="text-center"><input type="radio" name="c48" value="A" checked>A <input type="radio" name="c48" value="B">B <input type="radio" name="c48" value="C">C</td><td class="text-center">1, 7</td><td><input type="text" id="cat_c48"></td></tr>
+              <tr><td class="text-center">6.7</td><td>Compensating Chain, Rope & Switch</td><td class="text-center"><input type="radio" name="c49" value="A" checked>A <input type="radio" name="c49" value="B">B <input type="radio" name="c49" value="C">C</td><td class="text-center">5, 11</td><td><input type="text" id="cat_c49"></td></tr>
+              <tr><td class="text-center">6.8</td><td>CWT Run By</td><td class="text-center"><input type="radio" name="c50" value="A" checked>A <input type="radio" name="c50" value="B">B <input type="radio" name="c50" value="C">C</td><td class="text-center">3, 9</td><td><input type="text" id="cat_c50"></td></tr>
+              <tr><td class="text-center">6.9</td><td>T.C Cable Hanger</td><td class="text-center"><input type="radio" name="c51" value="A" checked>A <input type="radio" name="c51" value="B">B <input type="radio" name="c51" value="C">C</td><td class="text-center">8</td><td><input type="text" id="cat_c51"></td></tr>
+              <tr><td class="text-center">6.10</td><td>Over Load Switch</td><td class="text-center"><input type="radio" name="c52" value="A" checked>A <input type="radio" name="c52" value="B">B <input type="radio" name="c52" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c52"></td></tr>
+
+              <tr><th colspan="5" style="text-align: left; background: #e0e0e0;">7. OPTIONAL</th></tr>
+              <tr><td class="text-center">7.1</td><td>FER Switch</td><td class="text-center"><input type="radio" name="c53" value="A" checked>A <input type="radio" name="c53" value="B">B <input type="radio" name="c53" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c53"></td></tr>
+              <tr><td class="text-center">7.2</td><td>RMS System / SUPERVISORY</td><td class="text-center"><input type="radio" name="c54" value="A" checked>A <input type="radio" name="c54" value="B">B <input type="radio" name="c54" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c54"></td></tr>
+              <tr><td class="text-center">7.3</td><td>Lain-lain</td><td class="text-center"><input type="radio" name="c55" value="A" checked>A <input type="radio" name="c55" value="B">B <input type="radio" name="c55" value="C">C</td><td class="text-center">2 Mingguan</td><td><input type="text" id="cat_c55"></td></tr>
+            </tbody>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    <div class="legend-box">
+      <span><strong>Keterangan / Lingkari Jika :</strong></span>
+      <span><strong>A :</strong> Bagus</span>
+      <span><strong>B :</strong> Perlu Perhatian</span>
+      <span><strong>C :</strong> Rusak, Harus Diperbaiki / Diganti</span>
+    </div>
+
+    <!-- CATATAN UMUM -->
+    <div style="margin: 5px 0;">
+      <strong>Keterangan / Catatan Umum:</strong>
+      <textarea id="catatanUmum" style="width: 100%; border: 1px solid #ccc; border-radius: 2px; padding: 5px; font-size: 10px; min-height: 40px;"></textarea>
+    </div>
+
+    <table class="sig-table">
+      <tr>
+        <td>
+          Teknisi,<br>
+          <canvas id="canvas1"></canvas><br>
+          <button type="button" class="btn-clear no-print" onclick="clearCanvas('canvas1')">Hapus TTD</button><br>
+          ( <input type="text" id="nama_teknisi" style="width: 75%; text-align: center;" placeholder="Nama Jelas"> )<br>
+          <span style="font-size: 7.5px;">Tanggal: <input type="text" id="tgl_teknisi" style="width:50px;"></span>
+        </td>
+        <td>
+          Supervisor,<br>
+          <canvas id="canvas2"></canvas><br>
+          <button type="button" class="btn-clear no-print" onclick="clearCanvas('canvas2')">Hapus TTD</button><br>
+          ( <input type="text" id="nama_supervisor" style="width: 75%; text-align: center;" placeholder="Nama Jelas"> )<br>
+          <span style="font-size: 7.5px;">Tanggal: <input type="text" id="tgl_supervisor" style="width:50px;"></span>
+        </td>
+        <td>
+          Customer,<br>
+          <canvas id="canvas3"></canvas><br>
+          <button type="button" class="btn-clear no-print" onclick="clearCanvas('canvas3')">Hapus TTD</button><br>
+          ( <input type="text" id="nama_customer" style="width: 75%; text-align: center;" placeholder="Nama Jelas"> )<br>
+          <span style="font-size: 7.5px;">Tanggal: <input type="text" id="tgl_customer" style="width:50px;"></span>
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- MODAL RIWAYAT -->
+  <div id="modalRiwayat" class="modal no-print">
+    <div class="modal-content">
+      <h3 style="margin-top:0;">📜 Riwayat Elevator Service Report</h3>
+      
+      <div class="filter-container">
+        <label>📅 Bulan:</label>
+        <select id="filterBulan">
+          <option value="all">Semua Bulan</option>
+          <option value="0">Januari</option><option value="1">Februari</option><option value="2">Maret</option>
+          <option value="3">April</option><option value="4">Mei</option><option value="5">Juni</option>
+          <option value="6">Juli</option><option value="7">Agustus</option><option value="8">September</option>
+          <option value="9">Oktober</option><option value="10">November</option><option value="11">Desember</option>
+        </select>
+        <label>Tahun:</label>
+        <select id="filterTahun"></select>
+        <button class="btn-filter" onclick="applyFilter()">🔍 Filter</button>
+        <button class="btn-filter-reset" onclick="resetFilter()">↺ Reset</button>
+      </div>
+      
+      <div id="statsSummary" class="stats-summary" style="display:none;">
+        <div class="stat-box"><div class="stat-value" id="statTotalLaporan">0</div><div class="stat-label">Total Laporan</div></div>
+        <div class="stat-box has-notes-stat"><div class="stat-value" id="statDenganCatatan">0</div><div class="stat-label">📝 Ada Catatan</div></div>
+        <div class="stat-box"><div class="stat-value" id="statBulanDitampilkan">-</div><div class="stat-label">Periode</div></div>
+      </div>
+      
+      <div style="margin-bottom: 10px; padding: 8px; background: #fff3cd; border-left: 3px solid #ffc107; border-radius: 4px; font-size: 11px;">
+        <strong>ℹ️ Keterangan:</strong> Item dengan border <span style="color: #ffc107;">■</span> <strong>kuning</strong> memiliki catatan/kondisi C.
+      </div>
+      <div id="historyList">Memuat data...</div>
+      <button onclick="closeModal()" style="width:100%; margin-top:15px; padding:10px; background:#dc3545; color:white; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">Tutup</button>
+    </div>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyA5BtvR1HQOgi4ZttTNflF8BRfxxL0klB0",
+      authDomain: "sistem-piutang-epr-52934.firebaseapp.com",
+      databaseURL: "https://sistem-piutang-epr-52934-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "sistem-piutang-epr-52934",
+      storageBucket: "sistem-piutang-epr-52934.firebasestorage.app",
+      messagingSenderId: "1087925532487",
+      appId: "1:1087925532487:web:a2f89cc91b17a9596a7e62"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
+    const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    let currentEditingKey = null;
+    let nomorSudahDiGenerate = false;
+    let nomorManualDiedit = false;
+    let allReportsData = {};
+
+    function handleFormInput() {
+      const projectName = document.getElementById('project_name').value.trim();
+      const noLaporanInput = document.getElementById('report_no');
+      if (projectName && !nomorSudahDiGenerate && !nomorManualDiedit && !noLaporanInput.value) {
+        generateNomorOtomatis();
+        nomorSudahDiGenerate = true;
+      }
+    }
+
+    async function generateNomorOtomatis() {
+      const noLaporanInput = document.getElementById('report_no');
+      try {
+        const counterRef = database.ref('counters/service_report_gearless_last_number');
+        const snapshot = await counterRef.once('value');
+        const currentVal = snapshot.val() || 0;
+        noLaporanInput.value = String(currentVal + 1).padStart(5, '0');
+      } catch (err) {
+        let localLast = parseInt(localStorage.getItem('lastGearless_Number') || '0', 10);
+        noLaporanInput.value = String(localLast + 1).padStart(5, '0');
+      }
+    }
+
+    document.getElementById('report_no').addEventListener('input', function() {
+      if (this.value.trim() !== '' && this.value !== '00001') {
+        nomorManualDiedit = true;
+      }
+    });
+
+    function checkAccess() {
+      const session = sessionStorage.getItem('epr_session');
+      if (!session) { window.location.href = 'index.html'; return; }
+      try {
+        const user = JSON.parse(session);
+        const role = user.role || 'Member';
+        const allowedRoles = ['Admin Maintenance', 'Member'];
+        
+        if (!allowedRoles.includes(role)) {
+          document.getElementById('btnSave').style.display = 'none';
+          document.querySelectorAll('input, select, textarea').forEach(el => {
+            el.setAttribute('disabled', 'disabled');
+            el.style.backgroundColor = '#f9f9f9';
+            el.style.cursor = 'not-allowed';
+          });
+          document.querySelectorAll('.btn-clear').forEach(btn => btn.style.display = 'none');
+          const actionBar = document.querySelector('.action-bar');
+          if (actionBar) {
+            const banner = document.createElement('div');
+            banner.className = 'no-print';
+            banner.style.cssText = 'width:100%;background:#fff3cd;color:#856404;padding:8px;text-align:center;border-radius:6px;margin-bottom:8px;font-size:12px;font-weight:bold;border:1px solid #ffeeba;';
+            banner.innerHTML = '⚠️ MODE LIHAT SAJA - Hubungi Admin Maintenance untuk input data';
+            actionBar.parentNode.insertBefore(banner, actionBar.nextSibling);
+          }
+        }
+      } catch (e) { console.error(e); window.location.href = 'index.html'; }
+    }
+
+    function setupCanvas(id) {
+      const canvas = document.getElementById(id);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let isDrawing = false;
+      canvas.width = canvas.parentElement.clientWidth - 15;
+      canvas.height = 35;
+
+      function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: clientX - rect.left, y: clientY - rect.top };
+      }
+
+      function startDraw(e) { isDrawing = true; draw(e); }
+      function stopDraw() { isDrawing = false; ctx.beginPath(); }
+      function draw(e) {
+        if (!isDrawing) return;
+        const pos = getPos(e);
+        ctx.lineWidth = 1.5;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#000';
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y);
+      }
+
+      canvas.addEventListener('touchstart', startDraw, {passive: false});
+      canvas.addEventListener('touchend', stopDraw);
+      canvas.addEventListener('touchmove', (e) => { e.preventDefault(); draw(e); }, {passive: false});
+      canvas.addEventListener('mousedown', startDraw);
+      canvas.addEventListener('mouseup', stopDraw);
+      canvas.addEventListener('mousemove', draw);
+    }
+
+    window.clearCanvas = function(id) {
+      const session = sessionStorage.getItem('epr_session');
+      if (session) {
+        try {
+          const user = JSON.parse(session);
+          if (user.role !== 'Admin Maintenance' && user.role !== 'Member') {
+            alert('Akses ditolak! Hanya Admin Maintenance dan Member yang bisa menghapus tanda tangan.');
+            return;
+          }
+        } catch(e) {}
+      }
+      const canvas = document.getElementById(id);
+      if (!canvas) return;
+      canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+    };
+
+    function drawDataUrlToCanvas(id, dataUrl) {
+      const canvas = document.getElementById(id);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (dataUrl && typeof dataUrl === 'string' && dataUrl.startsWith('data:image/')) {
+        const img = new Image();
+        img.onload = function() { ctx.drawImage(img, 0, 0); };
+        img.src = dataUrl;
+      }
+    }
+
+    document.getElementById('btnSave').addEventListener('click', async () => {
+      const session = sessionStorage.getItem('epr_session');
+      if (session) {
+        try {
+          const user = JSON.parse(session);
+          if (user.role !== 'Admin Maintenance' && user.role !== 'Member') {
+            alert('Akses ditolak! Hanya Admin Maintenance dan Member yang bisa menyimpan data.');
+            return;
+          }
+        } catch(e) {}
+      }
+
+      const projectName = document.getElementById('project_name').value;
+      if (!projectName) { alert("Harap isi Project Name terlebih dahulu!"); return; }
+
+      let finalNoLaporan = document.getElementById('report_no').value.trim();
+      
+      if (!finalNoLaporan) {
+        const counterRef = database.ref('counters/service_report_gearless_last_number');
+        const snapshot = await counterRef.once('value');
+        const currentVal = snapshot.val() || 0;
+        finalNoLaporan = String(currentVal + 1).padStart(5, '0');
+      }
+      
+      const manualNum = parseInt(finalNoLaporan, 10);
+      if (!isNaN(manualNum)) {
+        try {
+          const counterRef = database.ref('counters/service_report_gearless_last_number');
+          await counterRef.set(manualNum);
+        } catch (err) {
+          localStorage.setItem('lastGearless_Number', manualNum.toString());
+        }
+      }
+
+      document.getElementById('report_no').value = finalNoLaporan;
+
+      let checkpoints = {};
+      let adaCatatanAtauPerbaikan = false;
+
+      for (let i = 1; i <= 55; i++) {
+        const radio = document.querySelector(`input[name="c${i}"]:checked`);
+        const catatanInput = document.getElementById(`cat_c${i}`);
+        const valRadio = radio ? radio.value : 'A';
+        const valCatatan = catatanInput ? catatanInput.value.trim() : '';
+
+        checkpoints[`c${i}`] = { status: valRadio, catatan: valCatatan };
+        if (valRadio === 'C' || valCatatan !== '') { adaCatatanAtauPerbaikan = true; }
+      }
+
+      const catatanUmum = document.getElementById('catatanUmum').value.trim();
+      if (catatanUmum !== '') adaCatatanAtauPerbaikan = true;
+
+      const reportData = {
+        report_no: finalNoLaporan,
+        project_no: document.getElementById('project_no').value,
+        project_name: projectName,
+        tanggal: document.getElementById('tanggal').value,
+        start_finish: document.getElementById('start_finish').value,
+        spec_system: document.getElementById('spec_system').value,
+        service_ke: document.getElementById('service_ke').value,
+        car_no: document.getElementById('car_no').value,
+        status_val: document.getElementById('status_val').value,
+        type_elevator: document.getElementById('type_elevator').value,
+        nama_teknisi: document.getElementById('nama_teknisi').value,
+        nama_supervisor: document.getElementById('nama_supervisor').value,
+        nama_customer: document.getElementById('nama_customer').value,
+        tgl_teknisi: document.getElementById('tgl_teknisi').value,
+        tgl_supervisor: document.getElementById('tgl_supervisor').value,
+        tgl_customer: document.getElementById('tgl_customer').value,
+        catatan_umum: catatanUmum,
+        sig_teknisi: document.getElementById('canvas1').toDataURL(),
+        sig_supervisor: document.getElementById('canvas2').toDataURL(),
+        sig_customer: document.getElementById('canvas3').toDataURL(),
+        checkpoints: checkpoints,
+        has_notes: adaCatatanAtauPerbaikan,
+        updated_at: new Date().toLocaleString('id-ID'),
+        type: 'gearless'
+      };
+
+      try {
+        if (currentEditingKey) {
+          await database.ref('reports/traction_gearless/' + currentEditingKey).set(reportData);
+          alert("✅ Service Report Berhasil Diperbarui!");
+        } else {
+          reportData.created_at = reportData.updated_at;
+          await database.ref('reports/traction_gearless').push(reportData);
+          alert("✅ Service Report Berhasil Disimpan ke Firebase!");
+        }
+        
+        const nextNumber = manualNum + 1;
+        document.getElementById('report_no').value = String(nextNumber).padStart(5, '0');
+        nomorSudahDiGenerate = true;
+        nomorManualDiedit = false;
+        
+      } catch (error) {
+        alert("❌ Gagal menyimpan: " + error.message);
+      }
+    });
+
+    // ==================== RIWAYAT PER BULAN ====================
+    document.getElementById('btnHistory').addEventListener('click', async () => {
+      document.getElementById('modalRiwayat').style.display = 'block';
+      const historyList = document.getElementById('historyList');
+      historyList.innerHTML = "Memuat data...";
+      
+      try {
+        const snapshot = await database.ref('reports/traction_gearless').once('value');
+        if (snapshot.exists()) {
+          allReportsData = snapshot.val();
+          window.loadedReports = allReportsData;
+          populateYearFilter(allReportsData);
+          
+          const now = new Date();
+          document.getElementById('filterBulan').value = now.getMonth().toString();
+          applyFilter();
+        } else { 
+          historyList.innerHTML = "Belum ada riwayat."; 
+        }
+      } catch (error) { 
+        historyList.innerHTML = "Gagal: " + error.message; 
+      }
+    });
+
+    function populateYearFilter(data) {
+      const yearSelect = document.getElementById('filterTahun');
+      const years = new Set();
+      const currentYear = new Date().getFullYear();
+      
+      Object.values(data).forEach(item => {
+        if (item.tanggal) {
+          const year = new Date(item.tanggal).getFullYear();
+          if (!isNaN(year)) years.add(year);
+        }
+      });
+      years.add(currentYear);
+      years.add(currentYear - 1);
+      
+      const sortedYears = Array.from(years).sort((a, b) => b - a);
+      yearSelect.innerHTML = '<option value="all">Semua Tahun</option>' + 
+        sortedYears.map(y => `<option value="${y}" ${y === currentYear ? 'selected' : ''}>${y}</option>`).join('');
+    }
+
+    function applyFilter() {
+      const bulanFilter = document.getElementById('filterBulan').value;
+      const tahunFilter = document.getElementById('filterTahun').value;
+      
+      if (!allReportsData || Object.keys(allReportsData).length === 0) {
+        document.getElementById('historyList').innerHTML = "Belum ada riwayat.";
+        return;
+      }
+      
+      let filteredData = {};
+      Object.keys(allReportsData).forEach(key => {
+        const item = allReportsData[key];
+        if (!item.tanggal) return;
+        
+        const date = new Date(item.tanggal);
+        const itemMonth = date.getMonth().toString();
+        const itemYear = date.getFullYear().toString();
+        
+        const matchBulan = (bulanFilter === 'all' || itemMonth === bulanFilter);
+        const matchTahun = (tahunFilter === 'all' || itemYear === tahunFilter);
+        
+        if (matchBulan && matchTahun) filteredData[key] = item;
+      });
+      
+      displayStats(filteredData, bulanFilter, tahunFilter);
+      renderGroupedHistory(filteredData, bulanFilter);
+    }
+
+    function displayStats(filteredData, bulanFilter, tahunFilter) {
+      const statsDiv = document.getElementById('statsSummary');
+      statsDiv.style.display = 'grid';
+      
+      let totalLaporan = 0, denganCatatan = 0;
+      Object.values(filteredData).forEach(item => {
+        totalLaporan++;
+        let hasNotes = false;
+        if (item.catatan_umum && item.catatan_umum.trim() !== '') hasNotes = true;
+        if (item.checkpoints) {
+          const itemsWithNotes = Object.values(item.checkpoints).filter(cp => cp.status === 'C' || (cp.catatan && cp.catatan.trim() !== ''));
+          if (itemsWithNotes.length > 0) hasNotes = true;
+        }
+        if (hasNotes) denganCatatan++;
+      });
+      
+      document.getElementById('statTotalLaporan').textContent = totalLaporan;
+      document.getElementById('statDenganCatatan').textContent = denganCatatan;
+      
+      let periodeText = '';
+      if (bulanFilter === 'all' && tahunFilter === 'all') periodeText = 'Semua';
+      else if (bulanFilter === 'all') periodeText = tahunFilter;
+      else if (tahunFilter === 'all') periodeText = monthNames[parseInt(bulanFilter)];
+      else periodeText = `${monthNames[parseInt(bulanFilter)]} ${tahunFilter}`;
+      
+      document.getElementById('statBulanDitampilkan').textContent = periodeText;
+    }
+
+    function renderGroupedHistory(filteredData, bulanFilter) {
+      const historyList = document.getElementById('historyList');
+      if (Object.keys(filteredData).length === 0) {
+        historyList.innerHTML = '<div style="text-align:center; padding:20px; color:#6c757d;">Tidak ada data untuk filter ini.</div>';
+        return;
+      }
+      
+      if (bulanFilter === 'all') {
+        const groups = {};
+        Object.keys(filteredData).forEach(key => {
+          const item = filteredData[key];
+          if (!item.tanggal) return;
+          const date = new Date(item.tanggal);
+          const monthKey = `${date.getFullYear()}-${date.getMonth()}`;
+          const monthLabel = `${monthNames[date.getMonth()]} ${date.getFullYear()}`;
+          if (!groups[monthKey]) groups[monthKey] = { label: monthLabel, items: [] };
+          groups[monthKey].items.push({ key, item });
+        });
+        
+        const sortedKeys = Object.keys(groups).sort((a, b) => {
+          const [yearA, monthA] = a.split('-').map(Number);
+          const [yearB, monthB] = b.split('-').map(Number);
+          return (yearB * 12 + monthB) - (yearA * 12 + monthA);
+        });
+        
+        let html = '';
+        sortedKeys.forEach(groupKey => {
+          const group = groups[groupKey];
+          group.items.sort((a, b) => new Date(b.item.tanggal || 0) - new Date(a.item.tanggal || 0));
+          html += `<div class="month-group-header"><span>📅 ${group.label}</span><span class="count-badge">${group.items.length} laporan</span></div>`;
+          group.items.forEach(({ key, item }) => { html += buildHistoryItemHTML(key, item); });
+        });
+        historyList.innerHTML = html;
+      } else {
+        const items = Object.keys(filteredData).map(key => ({ key, item: filteredData[key] }));
+        items.sort((a, b) => new Date(b.item.tanggal || 0) - new Date(a.item.tanggal || 0));
+        let html = '';
+        items.forEach(({ key, item }) => { html += buildHistoryItemHTML(key, item); });
+        historyList.innerHTML = html;
+      }
+    }
+
+    function buildHistoryItemHTML(key, item) {
+      const noLaporan = item.report_no || key;
+      const projectName = item.project_name || '(Tanpa Nama Proyek)';
+      const tanggal = item.tanggal || '-';
+      
+      let catatanCount = 0, catatanSources = [];
+      if (item.catatan_umum && item.catatan_umum.trim() !== '') {
+        catatanCount++;
+        catatanSources.push('Umum');
+      }
+      if (item.checkpoints) {
+        const itemsWithNotes = Object.values(item.checkpoints).filter(cp => cp.status === 'C' || (cp.catatan && cp.catatan.trim() !== ''));
+        if (itemsWithNotes.length > 0) {
+          catatanCount += itemsWithNotes.length;
+          catatanSources.push(itemsWithNotes.length + ' item');
+        }
+      }
+      
+      const hasNotes = catatanCount > 0;
+      const noteClass = hasNotes ? 'has-notes' : '';
+      const noteBadge = hasNotes ? `<span class="note-badge">📝 ${catatanCount} catatan (${catatanSources.join(', ')})</span>` : '';
+      
+      return `<div class="history-item ${noteClass}" onclick="muatLaporan('${key}')">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap;">
+          <div style="flex: 1;"><strong>[Nº ${noLaporan}]</strong> ${projectName} ${noteBadge}</div>
+          <div style="font-size: 11px; color: #666; white-space: nowrap; margin-left: 10px;">📅 ${tanggal}</div>
+        </div>
+      </div>`;
+    }
+
+    function resetFilter() {
+      const now = new Date();
+      document.getElementById('filterBulan').value = now.getMonth().toString();
+      document.getElementById('filterTahun').value = now.getFullYear().toString();
+      applyFilter();
+    }
+
+    window.muatLaporan = function(key) {
+      const item = window.loadedReports[key];
+      if (!item) return;
+      currentEditingKey = key;
+
+      const editBanner = document.getElementById('editBanner');
+      if (editBanner) {
+        editBanner.style.display = 'block';
+        const session = sessionStorage.getItem('epr_session');
+        if (session) {
+          try {
+            const user = JSON.parse(session);
+            if (user.role !== 'Admin Maintenance' && user.role !== 'Member') {
+              editBanner.innerHTML = '⚠️ MODE LIHAT SAJA - Hubungi Admin Maintenance untuk input data';
+            }
+          } catch(e) {}
+        }
+      }
+      
+      const btnSave = document.getElementById('btnSave');
+      if (btnSave) btnSave.innerText = '💾 UPDATE';
+
+      const fields = ['report_no', 'project_no', 'project_name', 'tanggal', 'start_finish', 'spec_system', 'service_ke', 'car_no', 'status_val', 'type_elevator', 'nama_teknisi', 'nama_supervisor', 'nama_customer', 'tgl_teknisi', 'tgl_supervisor', 'tgl_customer', 'catatanUmum'];
+      fields.forEach(field => { const el = document.getElementById(field); if (el) el.value = item[field] || ''; });
+
+      drawDataUrlToCanvas('canvas1', item.sig_teknisi);
+      drawDataUrlToCanvas('canvas2', item.sig_supervisor);
+      drawDataUrlToCanvas('canvas3', item.sig_customer);
+
+      if (item.checkpoints) {
+        for (let i = 1; i <= 55; i++) {
+          const cp = item.checkpoints[`c${i}`];
+          if (cp && cp.status) {
+            const radioBtn = document.querySelector(`input[name="c${i}"][value="${cp.status}"]`);
+            if (radioBtn) radioBtn.checked = true;
+          }
+          const catInput = document.getElementById(`cat_c${i}`);
+          if (catInput) catInput.value = cp ? (cp.catatan || '') : '';
+        }
+      }
+      closeModal();
+    };
+
+    window.closeModal = function() { 
+      document.getElementById('modalRiwayat').style.display = 'none'; 
+    };
+
+    window.onload = function() {
+      checkAccess();
+      setupCanvas('canvas1');
+      setupCanvas('canvas2');
+      setupCanvas('canvas3');
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('tanggal').value = today;
+      document.getElementById('tgl_teknisi').value = today;
+      document.getElementById('tgl_supervisor').value = today;
+      document.getElementById('tgl_customer').value = today;
+      
+      database.ref('counters/service_report_gearless_last_number').once('value').then(snapshot => {
+        const lastNumber = snapshot.val() || 0;
+        document.getElementById('report_no').value = String(lastNumber + 1).padStart(5, '0');
+        nomorSudahDiGenerate = true;
+      }).catch(() => {
+        let localLast = parseInt(localStorage.getItem('lastGearless_Number') || '0', 10);
+        document.getElementById('report_no').value = String(localLast + 1).padStart(5, '0');
+        nomorSudahDiGenerate = true;
+      });
+    };
+  </script>
+</body>
+</html>
