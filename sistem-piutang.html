@@ -131,7 +131,7 @@
         .migrasi-banner { background: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; margin-bottom: 20px; border-radius: 5px; }
         .migrasi-banner button { margin-left: 10px; }
         
-        /* ✅ BANNER AKSES DITOLAK */
+        /* BANNER AKSES DITOLAK */
         .access-denied-banner {
             background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
             border: 3px solid #fca5a5;
@@ -167,7 +167,7 @@
         }
         .access-denied-banner .btn-home:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
         
-        /* ✅ BANNER READ-ONLY (untuk Keuangan yang boleh lihat tapi tidak edit) */
+        /* BANNER READ-ONLY untuk Super Admin */
         .readonly-banner {
             background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
             border: 2px solid #fbbf24;
@@ -184,8 +184,14 @@
         .readonly-banner .text h4 { font-weight: bold; margin-bottom: 3px; }
         .readonly-banner .text p { font-size: 13px; margin: 0; }
         
-        .finance-only { display: inline-block; }
-        .finance-only.hidden { display: none !important; }
+        /* Kelas kontrol akses */
+        .write-only { display: inline-block; }
+        .write-only.hidden { display: none !important; }
+        th.write-only { display: table-cell; }
+        th.write-only.hidden { display: none !important; }
+        
+        .view-export { display: inline-block; }
+        .view-export.hidden { display: none !important; }
     </style>
 </head>
 <body>
@@ -211,11 +217,11 @@
             <a href="sistem-po-masuk.html" style="text-decoration: none;"><button class="btn btn-cyan btn-sm">📦 PO Masuk</button></a>
         </div>
         <div class="container">
-            <!-- ✅ BANNER AKSES DITOLAK -->
+            <!-- BANNER AKSES DITOLAK (hanya untuk role yang bukan Keuangan & bukan Super Admin) -->
             <div id="accessDeniedBanner" class="access-denied-banner hidden">
                 <i class="fas fa-lock"></i>
                 <h2>⛔ AKSES DITOLAK</h2>
-                <p>Halaman ini hanya dapat diakses oleh <strong>role Keuangan</strong>.</p>
+                <p>Halaman ini hanya dapat diakses oleh role <strong>Keuangan</strong> dan <strong>Super Admin</strong>.</p>
                 <div class="role-badge">
                     <i class="fas fa-user-tag mr-2"></i>
                     Role Anda: <span id="deniedRoleDisplay">-</span>
@@ -226,19 +232,19 @@
                 </a>
             </div>
 
-            <!-- ✅ BANNER READ-ONLY (jika user boleh lihat tapi tidak edit) -->
+            <!-- BANNER READ-ONLY (untuk Super Admin) -->
             <div id="readonlyBanner" class="readonly-banner">
                 <i class="fas fa-eye"></i>
                 <div class="text flex-1">
-                    <h4>👁️ Mode Lihat Saja</h4>
-                    <p>Anda dapat melihat data piutang, tetapi tidak dapat melakukan perubahan. Hanya <strong>Keuangan</strong> yang dapat menginput/edit data.</p>
+                    <h4>👁️ Mode Lihat Saja (Read-Only)</h4>
+                    <p>Anda dapat melihat data piutang, tetapi tidak dapat menambah/edit/hapus. Hanya role <strong>Keuangan</strong> yang dapat menulis data.</p>
                 </div>
             </div>
 
             <div id="migrasiBanner" class="migrasi-banner hidden">
                 <strong>⚠️ Ditemukan data lama!</strong> 
                 <span id="migrasiInfo">Ada data di format lama yang perlu dipindahkan ke tahun 2026.</span>
-                <button class="btn btn-green btn-sm finance-only" onclick="migrasiDataLama()">🔄 Migrasi Sekarang</button>
+                <button class="btn btn-green btn-sm write-only" onclick="migrasiDataLama()">🔄 Migrasi Sekarang</button>
                 <button class="btn btn-secondary btn-sm" onclick="document.getElementById('migrasiBanner').classList.add('hidden')">✕ Nanti Saja</button>
             </div>
             
@@ -248,11 +254,11 @@
                         <label>📅 Tahun:</label>
                         <select id="tahunFilter" onchange="gantiTahun()"></select>
                     </div>
-                    <button class="btn btn-green finance-only" onclick="showForm()">+ Tambah Piutang</button>
+                    <button class="btn btn-green write-only" onclick="showForm()">+ Tambah Piutang</button>
                     <button class="btn btn-blue" onclick="showTable()">📋 Daftar Piutang</button>
-                    <button class="btn btn-orange finance-only" onclick="printLaporan()">🖨️ Cetak Laporan</button>
-                    <button class="btn btn-purple finance-only" onclick="exportExcel()">📊 Export Excel</button>
-                    <button class="btn btn-cyan finance-only" onclick="perbaikiDataOtomatis()" title="Merapikan data tahun aktif">🔧 Perbaiki Data</button>
+                    <button class="btn btn-orange write-only" onclick="printLaporan()">🖨️ Cetak Laporan</button>
+                    <button class="btn btn-purple view-export" onclick="exportExcel()">📊 Export Excel</button>
+                    <button class="btn btn-cyan write-only" onclick="perbaikiDataOtomatis()" title="Merapikan data tahun aktif">🔧 Perbaiki Data</button>
                 </div>
                 <div class="stats-row" id="statsRow">
                     <div class="stat-card"><h3 id="totalPiutang">Rp 0</h3><p>Total Piutang</p></div>
@@ -281,13 +287,13 @@
                     <div class="form-group"><label>Tanggal *</label><input type="date" id="transDate"></div>
                     <div class="form-group"><label>Jatuh Tempo </label><input type="date" id="dueDate"></div>
                     <div class="form-group"><label>Keterangan *</label><textarea id="description" rows="3"></textarea></div>
-                    <button class="btn btn-green finance-only" onclick="simpanData()">💾 SIMPAN DATA</button>
+                    <button class="btn btn-green write-only" onclick="simpanData()">💾 SIMPAN DATA</button>
                     <button class="btn btn-red" onclick="showTable()">❌ BATAL</button>
                 </div>
                 <div id="tableSection" class="card">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                         <h3 style="color: #2E7D32; margin: 0;">📊 Live Spreadsheet: Data_Piutang <span id="tahunLabel" style="background: #2E7D32; color: white; padding: 3px 10px; border-radius: 12px; font-size: 12px; margin-left: 10px;">2026</span></h3>
-                        <span style="background: #e8f5e9; color: #2E7D32; padding: 5px 10px; border-radius: 4px; font-size: 12px; font-weight: bold;">🟢 Sinkronisasi Otomatis Aktif</span>
+                        <span id="accessBadge" style="background: #e8f5e9; color: #2E7D32; padding: 5px 10px; border-radius: 4px; font-size: 12px; font-weight: bold;">🟢 Sinkronisasi Otomatis Aktif</span>
                     </div>
                     <div style="margin-bottom: 15px; display: flex; gap: 10px; align-items: center;">
                         <label style="font-weight: bold;">Filter Customer:</label>
@@ -300,7 +306,7 @@
                             <thead>
                                 <tr>
                                     <th>No</th><th>No. Invoice & Keterangan</th><th>Pelanggan</th><th>Alamat</th><th>Faktur Pajak</th>
-                                    <th>Total</th><th>Dibayar</th><th>Sisa</th><th>Progress</th><th>Status</th><th class="finance-only">Aksi</th>
+                                    <th>Total</th><th>Dibayar</th><th>Sisa</th><th>Progress</th><th>Status</th><th>Aksi</th>
                                 </tr>
                             </thead>
                             <tbody id="tableBody">
@@ -379,18 +385,19 @@
     var tahunAktif = new Date().getFullYear();
     var adaDataLama = false;
     
-    // ✅ VARIABEL ROLE
+    // ✅ VARIABEL ROLE 3 LEVEL
     var isKeuangan = false;
+    var isSuperAdmin = false;
+    var canView = false;
     var currentUserRole = '';
     var currentUserName = '';
     
     // ============================================
-    // ✅ CEK ROLE USER
+    // CEK ROLE USER
     // ============================================
     function checkRole() {
         const session = sessionStorage.getItem('epr_session');
         if (!session) {
-            // Tidak ada session → redirect ke login
             window.location.href = 'index.html';
             return false;
         }
@@ -400,16 +407,19 @@
             currentUserRole = user.role || 'Member';
             currentUserName = user.nama || user.username || 'Unknown';
             
-            // ✅ HANYA ROLE "KEUANGAN" YANG BOLEH AKSES PENUH
-            isKeuangan = (currentUserRole.toLowerCase() === 'keuangan');
+            const roleLower = String(currentUserRole).toLowerCase().trim();
+            isKeuangan = (roleLower === 'keuangan');
+            isSuperAdmin = (roleLower === 'super admin');
+            canView = isKeuangan || isSuperAdmin;
             
-            // Tampilkan info user
             const userBadge = document.getElementById('userBadge');
             if (userBadge) userBadge.textContent = currentUserName + ' (' + currentUserRole + ')';
             
             console.log('👤 User:', currentUserName);
             console.log('🎭 Role:', currentUserRole);
-            console.log('🔑 Keuangan:', isKeuangan);
+            console.log('🔑 Keuangan (tulis):', isKeuangan);
+            console.log('👁️ Super Admin (lihat):', isSuperAdmin);
+            console.log('📖 Bisa Akses:', canView);
             
             return true;
         } catch(e) {
@@ -420,40 +430,73 @@
     }
     
     // ============================================
-    // ✅ TERAPKAN UI BERDASARKAN ROLE
+    // TERAPKAN UI BERDASARKAN ROLE
     // ============================================
     function applyRoleBasedUI() {
         const accessDeniedBanner = document.getElementById('accessDeniedBanner');
+        const readonlyBanner = document.getElementById('readonlyBanner');
         const mainContent = document.getElementById('mainContent');
-        const financeOnlyElements = document.querySelectorAll('.finance-only');
+        const writeOnlyEls = document.querySelectorAll('.write-only');
+        const viewExportEls = document.querySelectorAll('.view-export');
+        const badge = document.getElementById('accessBadge');
         
-        if (!isKeuangan) {
-            // Bukan Keuangan → tampilkan banner akses ditolak, sembunyikan konten utama
+        if (!canView) {
+            // BUKAN Keuangan & BUKAN Super Admin → ditolak total
             if (accessDeniedBanner) accessDeniedBanner.classList.remove('hidden');
             if (mainContent) mainContent.classList.add('hidden');
-            
             const deniedRoleDisplay = document.getElementById('deniedRoleDisplay');
             if (deniedRoleDisplay) deniedRoleDisplay.textContent = currentUserRole;
-            
-            financeOnlyElements.forEach(el => el.classList.add('hidden'));
-            
             console.log('⛔ Akses ditolak untuk role:', currentUserRole);
+            return;
+        }
+        
+        // Bisa akses halaman → sembunyikan banner ditolak
+        if (accessDeniedBanner) accessDeniedBanner.classList.add('hidden');
+        if (mainContent) mainContent.classList.remove('hidden');
+        
+        if (isKeuangan) {
+            // KEUANGAN → akses penuh
+            if (readonlyBanner) readonlyBanner.classList.remove('active');
+            writeOnlyEls.forEach(el => el.classList.remove('hidden'));
+            viewExportEls.forEach(el => el.classList.remove('hidden'));
+            if (badge) {
+                badge.style.background = '#e8f5e9';
+                badge.style.color = '#2E7D32';
+                badge.textContent = '🟢 Akses Penuh: Keuangan';
+            }
+            console.log('✅ Akses PENUH untuk Keuangan');
         } else {
-            // Keuangan → tampilkan konten utama, sembunyikan banner akses ditolak
-            if (accessDeniedBanner) accessDeniedBanner.classList.add('hidden');
-            if (mainContent) mainContent.classList.remove('hidden');
-            financeOnlyElements.forEach(el => el.classList.remove('hidden'));
-            
-            console.log('✅ Akses diberikan untuk role Keuangan');
+            // SUPER ADMIN → lihat saja
+            if (readonlyBanner) readonlyBanner.classList.add('active');
+            writeOnlyEls.forEach(el => el.classList.add('hidden'));
+            viewExportEls.forEach(el => el.classList.remove('hidden'));
+            if (badge) {
+                badge.style.background = '#fef3c7';
+                badge.style.color = '#92400e';
+                badge.textContent = '👁️ Mode Lihat Saja: Super Admin';
+            }
+            console.log('👁️ Mode READ-ONLY untuk Super Admin');
         }
     }
     
     // ============================================
-    // ✅ VALIDASI: HANYA KEUANGAN
+    // VALIDASI TULIS: HANYA KEUANGAN
     // ============================================
     function requireKeuangan() {
         if (!isKeuangan) {
-            alert('⛔ AKSES DITOLAK!\n\nHanya role Keuangan yang dapat melakukan aksi ini.\n\nRole Anda: ' + currentUserRole);
+            let extra = isSuperAdmin ? '\n\nℹ️ Super Admin hanya boleh MELIHAT & MENGEKSPOR.\nUntuk input data, hubungi role Keuangan.' : '';
+            alert('⛔ AKSES DITOLAK!\n\nHanya role Keuangan yang dapat menulis data.\n\nRole Anda: ' + currentUserRole + extra);
+            return false;
+        }
+        return true;
+    }
+
+    // ============================================
+    // VALIDASI LIHAT/EXPORT: KEUANGAN + SUPER ADMIN
+    // ============================================
+    function requireCanView() {
+        if (!canView) {
+            alert('⛔ AKSES DITOLAK!\n\nRole Anda: ' + currentUserRole);
             return false;
         }
         return true;
@@ -877,7 +920,7 @@
             });
             invoiceHtml += '</div>';
             
-            // ✅ TOMBOL AKSI: HANYA KEUANGAN
+            // ✅ TOMBOL AKSI BERDASARKAN ROLE
             var actionButtons = '';
             if (isKeuangan) {
                 actionButtons = '<div style="display:flex; flex-direction:column; gap:3px;">' +
@@ -886,6 +929,9 @@
                     '<button class="action-btn info" onclick="pilihInvoiceAksi(\'info\', \'' + group.displayName.replace(/'/g, "\\'") + '\')">ℹ️ Info</button>' +
                     '<button class="action-btn riwayat" onclick="pilihInvoiceAksi(\'riwayat\', \'' + group.displayName.replace(/'/g, "\\'") + '\')">📄 Riwayat</button>' +
                     '<button class="action-btn hapus" onclick="pilihInvoiceAksi(\'hapus\', \'' + group.displayName.replace(/'/g, "\\'") + '\')">🗑️ Hapus</button></div>';
+            } else if (isSuperAdmin) {
+                // Super Admin: hanya badge "Lihat Saja"
+                actionButtons = '<div style="text-align:center;"><span class="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 text-slate-500 rounded text-[10px] font-bold"><i class="fas fa-eye"></i> Lihat Saja</span></div>';
             } else {
                 actionButtons = '<div style="text-align:center; color:#999; font-size:11px;">-</div>';
             }
@@ -1707,7 +1753,7 @@
     }
     
     function exportExcel() {
-        if (!requireKeuangan()) return;
+        if (!requireCanView()) return;
         if (!dataPiutang || dataPiutang.length === 0) { alert('Tidak ada data untuk tahun ' + tahunAktif + '!'); return; }
         var excel = '<table border="1"><tr>';
         excel += '<th style="background:#2E7D32; color:white; padding:8px; font-weight:bold;">No</th>';
@@ -1863,20 +1909,17 @@
     }
     
     window.onload = function() { 
-        // ✅ CEK ROLE DULU SEBELUM LOAD DATA
         const hasAccess = checkRole();
         applyRoleBasedUI();
         
-        if (hasAccess && isKeuangan) {
+        // ✅ LOAD DATA untuk Keuangan & Super Admin
+        if (hasAccess && canView) {
             document.getElementById('mainApp').style.display = 'block';
             generateTahunOptions();
             document.getElementById('tahunFilter').value = tahunAktif;
             document.getElementById('tahunLabel').textContent = tahunAktif;
             loadData();
             setTimeout(cekDataLama, 1000);
-        } else if (hasAccess) {
-            // User login tapi bukan Keuangan → tampilkan banner akses ditolak
-            document.getElementById('mainApp').style.display = 'block';
         }
     };
 </script>
